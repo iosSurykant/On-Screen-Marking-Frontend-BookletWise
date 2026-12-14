@@ -172,7 +172,7 @@
 //             };
 
 //       const response = await axios.post(
-//         `${process.env.REACT_APP_API_URL}/api/schemas/getcoordinates/${schemaId}`,
+//         `${process.env.REACT_APP_API_URL}/api/schemas /getcoordinates/${schemaId}`,
 //         { coordination },
 //         {
 //           headers: {

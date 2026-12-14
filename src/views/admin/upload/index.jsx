@@ -85,16 +85,6 @@ const Upload = () => {
       const modifiedData = jsonData.map((row) => ({
         ...row,
         role: selectedRole,
-        permissions:
-          selectedRole === "admin"
-            ? routes.map((route) => route?.name)
-            : routes
-                .filter(
-                  (route) =>
-                    route?.name === "Main Dashboard" ||
-                    route?.name === "Profile"
-                )
-                .map((route) => route?.name),
       }));
 
       // Check for duplicate emails

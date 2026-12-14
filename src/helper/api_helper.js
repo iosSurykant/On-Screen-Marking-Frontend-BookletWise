@@ -4,7 +4,9 @@ import { toast } from "react-toastify";
 //pass new generated access token here
 
 //apply base url for axios
-const API_URL = "https://nzm7rnqk-5001.inc1.devtunnels.ms";
+// LAN-only: take the backend address from .env (REACT_APP_API_URL), never a tunnel link
+const API_URL =
+  process.env.REACT_APP_API_URL || process.env.REACT_APP_BACKEND_URL || "";
 
 const axiosApi = axios.create({
   baseURL: API_URL,
@@ -15,9 +17,19 @@ const parseData = JSON.parse(data);
 const token = parseData?.token;
 
 // axiosApi.defaults.headers.common["Authorization"] = "Bearer " + token;
+
+// Device access control: if the backend says this device is not allowed,
+// tell <App /> (it listens for "device-blocked") so it shows the Access Denied screen.
 axiosApi.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(error)
+  (error) => {
+    if (error?.response?.data?.code === "DEVICE_NOT_ALLOWED") {
+      window.dispatchEvent(
+        new CustomEvent("device-blocked", { detail: error.response.data })
+      );
+    }
+    return Promise.reject(error);
+  }
 );
 
 export async function get(url, config = {}) {

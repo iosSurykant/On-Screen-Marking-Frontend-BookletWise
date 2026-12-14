@@ -26,7 +26,7 @@ import socket from "../../services/socket/socket";
 import { changeCurrentIndexById } from "components/Helper/Evaluator/EvalRoute";
 import { setCurrentBookletIndex } from "store/evaluatorSlice";
 import { generateNumbers } from "services/Evaluator/generateNumber";
-import { submitTaskByType } from "components/Helper/Evaluator/EvalRoute";
+import { submitTaskByType } from "components/Helper/QA/QARoute";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import captureScreenAndPhoto from "views/Screenshot/index";
@@ -245,12 +245,12 @@ const CheckBooklet = (props) => {
     //   return;
     // }
 
-    const checkedPages = new Set(pageQualityData.map((p) => p.pageNumber));
+    // const checkedPages = new Set(pageQualityData.map((p) => p.pageNumber));
 
-    if (checkedPages.size !== props.totalPages) {
-      toast.error("Please verify all pages quality");
-      return;
-    }
+    // if (checkedPages.size !== props.totalPages) {
+    //   toast.error("Please verify all pages quality");
+    //   return;
+    // }
 
     props.setsubmitModel(true);
   };
@@ -656,6 +656,8 @@ const CheckBooklet = (props) => {
         timeTaken
       );
 
+      console.log("🔥 submitTaskByType Response =", res);
+
       if (!res) {
         toast.error("No response from server");
         return false;
@@ -686,9 +688,9 @@ const CheckBooklet = (props) => {
 
       const res = await submitTaskByType(
         currentBookletId,
-        // props.taskdetails.userId,
         taskDetails._id,
-        timeTaken // ✅ THIS IS 18 (example)
+        pageQualityData,
+        timeTaken
       );
 
       if (res.success) {

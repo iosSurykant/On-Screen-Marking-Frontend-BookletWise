@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
 import axios from "axios";
+import { isEvaluationCaptureActive } from "services/evaluationCapture";
 
 const WebcamCapture = () => {
   const webcamRef = useRef(null);
@@ -31,6 +32,7 @@ const WebcamCapture = () => {
     try {
       if (!webcamRef.current) return;
       if (document.visibilityState !== "visible") return;
+      if (isEvaluationCaptureActive()) return; // evaluation screen takes its own tagged captures
 
       const imageSrc = webcamRef.current.getScreenshot();
       if (!imageSrc) return;
@@ -101,7 +103,7 @@ const WebcamCapture = () => {
         top: position.y,
         left: position.x,
         width: "180px",
-        height: "130px",
+        height: "160px",
         zIndex: 9999,
         borderRadius: "10px",
         overflow: "hidden",
@@ -137,6 +139,7 @@ const WebcamCapture = () => {
       >
         LIVE
       </div>
+      <div></div>
     </div>
   );
 };

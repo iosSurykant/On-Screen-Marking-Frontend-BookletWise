@@ -245,6 +245,7 @@ const Schema = () => {
     PageofSupplement: data.PageofSupplement,
     templateId: data.templateId,
     numberOfPage: data.numberOfPage,
+    questionNumberType: data.questionNumberType,
     hiddenPage: data?.hiddenPage.map((item) => parseInt(item) + 1),
   }));
 
@@ -293,53 +294,53 @@ const Schema = () => {
         </Tooltip>
       ),
     },
-    // {
-    //   field: "upload",
-    //   headerName: "Upload",
-    //   flex: 0.9,
-    //   minWidth: 1,
-    //   renderCell: (params) => (
-    //     <>
-    //       <Tooltip title="Upload Supplementary PDF" arrow placement="top">
-    //         <div
-    //           className="flex cursor-pointer justify-center rounded px-3 py-2"
-    //           onClick={() => {
-    //             setSchemaId(params.row.id); // ✅ store schemaId
-    //             fileInputRef.current.click(); // ✅ open file picker
-    //           }}
-    //         >
-    //           <CloudUpload className="size-7 text-blue-600" />
-    //         </div>
-    //       </Tooltip>
+    {
+      field: "upload",
+      headerName: "Upload",
+      flex: 0.9,
+      minWidth: 1,
+      renderCell: (params) => (
+        <>
+          <Tooltip title="Upload Supplementary PDF" arrow placement="top">
+            <div
+              className="flex cursor-pointer justify-center rounded px-3 py-2"
+              onClick={() => {
+                setSchemaId(params.row.id); // ✅ store schemaId
+                fileInputRef.current.click(); // ✅ open file picker
+              }}
+            >
+              <CloudUpload className="size-7 text-blue-600" />
+            </div>
+          </Tooltip>
 
-    //       <input
-    //         type="file"
-    //         ref={fileInputRef}
-    //         accept="application/pdf"
-    //         className="hidden"
-    //         onChange={handleSupplementaryUpload}
-    //       />
-    //     </>
-    //   ),
-    // }, //
-    // {
-    //   field: "Map",
-    //   headerName: "Mapping",
-    //   flex: 0.9,
-    //   renderCell: (params) => (
-    //     <Tooltip title="Map Supplementary PDF">
-    //       <div
-    //         className="flex cursor-pointer justify-center px-3 py-2"
-    //         onClick={() => {
-    //           setSchemaId(params.row.id);
-    //           setShowQuestionModal(true);
-    //         }}
-    //       >
-    //         <FileUp className="size-7 text-red-400" />
-    //       </div>
-    //     </Tooltip>
-    //   ),
-    // },
+          <input
+            type="file"
+            ref={fileInputRef}
+            accept="application/pdf"
+            className="hidden"
+            onChange={handleSupplementaryUpload}
+          />
+        </>
+      ),
+    }, //
+    {
+      field: "Map",
+      headerName: "Mapping",
+      flex: 0.9,
+      renderCell: (params) => (
+        <Tooltip title="Map Supplementary PDF">
+          <div
+            className="flex cursor-pointer justify-center px-3 py-2"
+            onClick={() => {
+              setSchemaId(params.row.id);
+              setShowQuestionModal(true);
+            }}
+          >
+            <FileUp className="size-7 text-red-400" />
+          </div>
+        </Tooltip>
+      ),
+    },
     {
       field: "edit",
       headerName: "Edit",

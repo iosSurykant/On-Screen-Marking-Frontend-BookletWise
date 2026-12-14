@@ -708,7 +708,7 @@ const CheckModule = () => {
                 className="sticky top-0 z-10 h-[10%] border-b border-gray-300 bg-[#FFFFFF] px-2 py-3 font-bold shadow-md md:text-base lg:text-xl"
                 style={{ fontSize: "1vw" }}
               >
-                Answer Sheet Count
+                Page Count
                 <span
                   style={{
                     fontFamily: "'Roboto', sans-serif",
@@ -729,7 +729,7 @@ const CheckModule = () => {
                 className="h-[8%] w-full bg-gradient-to-r from-[#33597a] to-[#33a3a3] px-1.5 py-2.5 text-center text-sm font-medium  text-white"
                 onClick={() => setShowQuestionModal(true)}
               >
-                Show Questions
+                Show Modal Q/A
               </button>
             </div>
           </div>

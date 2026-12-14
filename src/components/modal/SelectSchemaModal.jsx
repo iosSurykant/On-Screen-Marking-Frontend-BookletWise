@@ -128,15 +128,36 @@ const SelectSchemaModal = ({
             "Content-Type": "multipart/form-data",
             Authorization: `Bearer ${localStorage.getItem("token")}`,
           },
-          signal: abortControllerRef.current.signal, // Pass the AbortController's signal
+          signal: abortControllerRef.current.signal,
         }
       );
+
+      if (response.status === 201) {
+        const relationId = response.data.relationId;
+
+        try {
+          const preprocessResponse = await axios.post(
+            "https://utensil-blazing-crestless.ngrok-free.dev/ai/preprocessQuestionPaperAnswerKey",
+            {
+              question_answer_document_id: relationId,
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${localStorage.getItem("token")}`,
+                "Content-Type": "application/json",
+              },
+            }
+          );
+
+          console.log(preprocessResponse.data);
+        } catch (err) {}
+      }
       toast.success("Files uploaded successfully!");
       console.log(response.data);
       navigate(
         `/admin/schema/create/structure/coordinates/${response.data?.relationId}`
       );
-      window.location.reload();
+      // window.location.reload();
     } catch (error) {
       if (error.name === "CanceledError") {
         console.log("Request canceled by the user.");

@@ -331,24 +331,47 @@ const SelectCoordinates = () => {
 
   console.log(savedQuestionData);
 
+  // const handleSelectCoordinates = async (folder) => {
+  //   console.log(folder.id);
+  //   console.log(savedQuestionData);
+  //   setFolderIdQuestion(folder.id); // Set the folder ID
+  //   setShowImageModal(true); // Show the modal
+  //   setQuestionId(
+  //     savedQuestionData.filter(
+  //       (savedQuestion) =>
+  //         parseFloat(savedQuestion.questionsName) === parseFloat(folder.id) ||
+  //         undefined
+  //     )
+  //   );
+  //   // console.log(
+  //   //   savedQuestionData.filter(
+  //   //     (savedQuestion) =>
+  //   //       savedQuestion.questionsName === folder.id || undefined
+  //   //   )
+  //   // );
+  //   setFormData((prevFormData) => ({
+  //     ...prevFormData,
+  //     questionImages: [],
+  //     answerImages: [],
+  //   }));
+  // };
+
   const handleSelectCoordinates = async (folder) => {
-    console.log(folder.id);
-    console.log(savedQuestionData);
-    setFolderIdQuestion(folder.id); // Set the folder ID
-    setShowImageModal(true); // Show the modal
-    setQuestionId(
-      savedQuestionData.filter(
-        (savedQuestion) =>
-          parseFloat(savedQuestion.questionsName) === parseFloat(folder.id) ||
-          undefined
-      )
+    console.log("Selected Folder:", folder.id);
+    console.log("Saved Questions:", savedQuestionData);
+
+    setFolderIdQuestion(folder.id);
+    setShowImageModal(true);
+
+    const selectedQuestion = savedQuestionData.find(
+      (savedQuestion) =>
+        String(savedQuestion.questionsName) === String(folder.id)
     );
-    // console.log(
-    //   savedQuestionData.filter(
-    //     (savedQuestion) =>
-    //       savedQuestion.questionsName === folder.id || undefined
-    //   )
-    // );
+
+    console.log("Matched Question:", selectedQuestion);
+
+    setQuestionId(selectedQuestion ? [selectedQuestion] : []);
+
     setFormData((prevFormData) => ({
       ...prevFormData,
       questionImages: [],
@@ -356,17 +379,38 @@ const SelectCoordinates = () => {
     }));
   };
 
+  // const handleAllSelectedImage = (folder) => {
+  //   setFolderIdQuestion(folder.id); // Set the folder ID
+  //   setFolderId(folder.id);
+  //   setShowViewImageModal(true); // Show the modal
+  //   setQuestionId(
+  //     savedQuestionData.filter(
+  //       (savedQuestion) =>
+  //         parseFloat(savedQuestion.questionsName) === parseFloat(folder.id) ||
+  //         undefined
+  //     )
+  //   );
+  //   setFormData((prevFormData) => ({
+  //     ...prevFormData,
+  //     questionImages: [],
+  //     answerImages: [],
+  //   }));
+  // };
+
   const handleAllSelectedImage = (folder) => {
-    setFolderIdQuestion(folder.id); // Set the folder ID
+    setFolderIdQuestion(folder.id);
     setFolderId(folder.id);
-    setShowViewImageModal(true); // Show the modal
-    setQuestionId(
-      savedQuestionData.filter(
-        (savedQuestion) =>
-          parseFloat(savedQuestion.questionsName) === parseFloat(folder.id) ||
-          undefined
-      )
+    setShowViewImageModal(true);
+
+    const selectedQuestion = savedQuestionData.find(
+      (savedQuestion) =>
+        String(savedQuestion.questionsName) === String(folder.id)
     );
+
+    console.log("Matched Question:", selectedQuestion);
+
+    setQuestionId(selectedQuestion ? [selectedQuestion] : []);
+
     setFormData((prevFormData) => ({
       ...prevFormData,
       questionImages: [],
@@ -379,8 +423,6 @@ const SelectCoordinates = () => {
       savedQuestionData?.filter((item) =>
         item.questionsName.startsWith(String(folderId))
       ) || [];
-
-    // console.log(currentQuestionInfo);
 
     if (!currentQuestionInfo[0]?._id || currentQuestionInfo.length === 0) {
       toast.warning("No sub-questions");
@@ -396,17 +438,17 @@ const SelectCoordinates = () => {
           },
         }
       );
-      // console.log(response?.data?.data);
+
       toggleInputsVisibility(folderId);
-      const subQuestionsNumber =
-        Number(response?.data?.data?.parentQuestion?.numberOfSubQuestions) || 0;
+
+      const subQuestions = response?.data?.data?.subQuestions || [];
 
       setSubQuestionMap((prev) => ({
         ...prev,
-        [folderId]: response?.data?.data?.subQuestions || [],
+        [folderId]: subQuestions,
       }));
 
-      setSubQuestionsFirst(response?.data?.data?.subQuestions || []);
+      setSubQuestionsFirst(subQuestions);
 
       setFolders((prevFolders) =>
         prevFolders.map((folder) => {
@@ -419,9 +461,10 @@ const SelectCoordinates = () => {
             children:
               folder.children?.length > 0
                 ? folder.children
-                : Array.from({ length: subQuestionsNumber }, (_, i) => ({
-                    id: `${folderId}.${i + 1}`,
-                    name: `Q. ${folderId}.${i + 1}`,
+                : subQuestions.map((q) => ({
+                    id: q.questionsName, // 1.A, 1.B, 2.1, 2.2, etc.
+                    name: `Q. ${q.questionsName}`,
+                    originalId: q._id,
                     children: [],
                     showInputs: false,
                     isSubQuestion: true,
@@ -431,10 +474,9 @@ const SelectCoordinates = () => {
       );
 
       toggleInputsVisibility(folderId);
-      // setFolders((prevFolders) => updateFolders(prevFolders));
     } catch (error) {
-      // console.log(error);
-      toast.error(error.response.data.message);
+      console.log(error);
+      toast.error(error?.response?.data?.message || "Something went wrong");
     }
   };
 

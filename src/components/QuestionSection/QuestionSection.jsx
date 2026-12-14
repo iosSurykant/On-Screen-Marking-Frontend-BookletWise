@@ -7,8 +7,10 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import { getQuestionSchemaById } from "components/Helper/Evaluator/EvalRoute";
 import { postMarkById } from "components/Helper/Evaluator/EvalRoute";
 import { useDispatch, useSelector } from "react-redux";
+import { addMark, addAnnotation } from "../../store/annotationSlice";
 import { FiX } from "react-icons/fi";
 import { IoPaperPlaneOutline } from "react-icons/io5";
+
 // import socket from "../../services/socket/socket";
 import { io } from "socket.io-client";
 import {
@@ -29,7 +31,7 @@ import { generateNumbers } from "services/Evaluator/generateNumber";
 import { submitTaskByType } from "components/Helper/Evaluator/EvalRoute";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import captureScreenAndPhoto from "views/Screenshot/index";
+import { captureEvaluationEvent } from "services/evaluationCapture";
 function sortByQuestionsName(arr) {
   return arr.sort((a, b) => {
     return Number(a.questionsName) - Number(b.questionsName);
@@ -46,6 +48,7 @@ const QuestionDefinition = (props) => {
   const [selectedReason, setSelectedReason] = useState("");
   const [otherReason, setOtherReason] = useState("");
   const [rejectLoading, setRejectLoading] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [markPlaced, setMarkPlaced] = useState(false);
   const [showRemark, setShowRemark] = useState(false);
 
@@ -217,6 +220,23 @@ const QuestionDefinition = (props) => {
   //   props.setsubmitModel(true);
   // };
 
+  useEffect(() => {
+    if (!props.aiResult?.results) return;
+
+    setAllQuestions((prev) =>
+      prev.map((question) => {
+        const aiQuestion = props.aiResult.results[question.questionsName];
+
+        if (!aiQuestion) return question;
+
+        return {
+          ...question,
+          aiSuggestedMarks: aiQuestion.marks_awarded,
+        };
+      })
+    );
+  }, [props.aiResult]);
+
   const handleSubmitConfirm = () => {
     if (!props.allPagesVisited) {
       toast.warning("Please view all pages before submitting");
@@ -245,6 +265,40 @@ const QuestionDefinition = (props) => {
         );
         return;
       }
+    }
+
+    // ================================
+    // ✅ EVERY PAGE MUST HAVE AN ANNOTATION
+    // ================================
+
+    // Get all pages from annotations
+    const annotatedPages = [
+      ...new Set(
+        annotationStore
+          .filter((a) => a.pageNumber !== undefined && a.pageNumber !== null)
+          .map((a) => Number(a.pageNumber))
+      ),
+    ];
+
+    // Total pages in booklet
+    const totalPages = props.pdfPages?.length || props.totalPages;
+
+    // Find pages without annotation
+    const missingPages = [];
+
+    for (let page = 0; page < totalPages; page++) {
+      if (!annotatedPages.includes(page)) {
+        missingPages.push(page + 1); // display as 1-based page number
+      }
+    }
+
+    if (missingPages.length > 0) {
+      toast.error(
+        `Please add at least one annotation on page(s): ${missingPages.join(
+          ", "
+        )}`
+      );
+      return;
     }
 
     // ================================
@@ -450,11 +504,39 @@ const QuestionDefinition = (props) => {
     try {
       dispatch(setIsLoadingTrue());
 
+      console.log("========== REJECT BOOKLET DEBUG ==========");
+      console.log("props.answerPdfDetailsId:", props.answerPdfDetailsId);
+      console.log("props.answerPdfDetails:", props.answerPdfDetails);
+      console.log("taskDetails:", taskDetails);
+
+      console.log(
+        "questiondefinitionId from answerPdfDetailsId:",
+        props.answerPdfDetailsId?.questiondefinitionId
+      );
+      console.log(
+        "questiondefinitionId from answerPdfDetails:",
+        props.answerPdfDetails?.questiondefinitionId
+      );
+
+      console.log(
+        "_id from answerPdfDetailsId:",
+        props.answerPdfDetailsId?._id
+      );
+      console.log("_id from answerPdfDetails:", props.answerPdfDetails?._id);
+
       const obj = {
-        questiondefinitionId: props.answerPdfDetailsId?.questiondefinitionId,
+        questiondefinitionId:
+          props.answerPdfDetailsId?.questiondefinitionId ||
+          props.answerPdfDetails?.questiondefinitionId,
+
         subjectCode: taskDetails?.subjectCode,
-        bookletsToAssign: [props.answerPdfDetailsId?._id],
+
+        bookletsToAssign: [
+          props.answerPdfDetailsId?._id || props.answerPdfDetails?._id,
+        ],
       };
+
+      console.log("Final Payload:", obj);
 
       const response = await axios.post(
         `${process.env.REACT_APP_API_URL}/api/tasks/reject-booklet`,
@@ -466,21 +548,20 @@ const QuestionDefinition = (props) => {
         }
       );
 
+      console.log("API Response:", response.data);
+
       if (response.status === 200) {
         toast.success("Booklet Rejected");
 
-        // ✅ SAME LOGIC AS SUBMIT & NEXT
         const isLastBooklet =
           Number(taskDetails.currentFileIndex) >=
           Number(taskDetails.totalBooklets);
 
-        // ✅ If LAST → go to task page
         if (isLastBooklet) {
           navigate("/evaluator/assignedtasks");
           return;
         }
 
-        // ✅ Otherwise → go to next booklet
         const taskId = taskDetails._id;
         const nextIndex = Number(taskDetails.currentFileIndex) + 1;
 
@@ -489,12 +570,94 @@ const QuestionDefinition = (props) => {
         dispatch(setCurrentBookletIndex(res));
       }
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to reject booklet");
+      console.error("Reject Booklet Error:", error);
+
+      console.log("Response Data:", error?.response?.data);
+      console.log("Response Status:", error?.response?.status);
+
+      toast.success(
+        error?.response?.data?.message || "Successfully rejected booklet"
+      );
     } finally {
       dispatch(setIsLoadingFalse());
     }
   };
+
+  useEffect(() => {
+    if (!props.aiResult) return;
+
+    setAllQuestions((prev) =>
+      prev.map((question) => {
+        const aiQuestion = props.aiResult[question.questionsName];
+
+        if (!aiQuestion) return question;
+
+        const pageNumber = Number(aiQuestion.pages?.[0]);
+
+        // Prevent duplicate marks
+        const markExists = marksStore.some(
+          (m) =>
+            m.questionDefinitionId === question._id &&
+            Number(m.page) === pageNumber
+        );
+
+        if (!markExists) {
+          // Same as manual mark storage
+          dispatch(
+            addMark({
+              id: Date.now() + Math.random(),
+
+              questionDefinitionId: question._id,
+              questionNo: question.questionsName,
+
+              pageNumber,
+              page: pageNumber,
+
+              allottedMarks: aiQuestion.marks,
+              marks: aiQuestion.marks,
+              maxMarks: question.maxMarks,
+
+              x: 120,
+              y: 120,
+
+              answerPdfId: props.answerPdfDetails?._id,
+
+              synced: false,
+            })
+          );
+
+          // Same as manual page annotation
+          dispatch(
+            addAnnotation({
+              id: Date.now() + Math.random(),
+
+              questionDefinitionId: question._id,
+              question: question.questionsName,
+
+              page: pageNumber,
+              pageNumber,
+
+              x: 120,
+              y: 120,
+
+              mark: aiQuestion.marks,
+              iconUrl: null,
+
+              answerPdfId: props.answerPdfDetails?._id,
+              taskId: props.id,
+
+              synced: false,
+            })
+          );
+        }
+
+        return {
+          ...question,
+          aiSuggestedMarks: aiQuestion.marks,
+        };
+      })
+    );
+  }, [props.aiResult]);
 
   useEffect(() => {
     const fetchQuestionDetails = async (answerPdfDetails, userId) => {
@@ -554,9 +717,7 @@ const QuestionDefinition = (props) => {
     setTotalMarks(reducedArr);
     props.settotalMarksToDisplay(reducedArr);
     props.setTotalMarks(total);
-    const qID = data.marks.find(
-      (id) => parseFloat(id.questionsName) === currentQuestion
-    );
+    const qID = data.marks.find((id) => id.questionsName === currentQuestion);
 
     if (!qID || !qID._id) {
       console.warn("qID not found for currentQuestion:", currentQuestion);
@@ -646,9 +807,11 @@ const QuestionDefinition = (props) => {
     try {
       dispatch(setCurrentQuestionDefinitionId(_id));
       dispatch(setCurrentMarkDetails(body));
-      dispatch(setCurrentIcon("/check1.png"));
+      // dispatch(setCurrentIcon("/check1.png"));
       dispatch(setIsDraggingIcon(true));
-      dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+      // dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+
+      dispatch(setCurrentQuestion(item.questionsName));
 
       setMarked((prev) => !prev);
       setRotationStates({
@@ -710,7 +873,9 @@ const QuestionDefinition = (props) => {
         dispatch(setCurrentMarkDetails(body));
         dispatch(setCurrentIcon("/close.png"));
         dispatch(setIsDraggingIcon(true));
-        dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+        // dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+
+        dispatch(setCurrentQuestion(item.questionsName));
 
         setMarked((prev) => !prev);
         setRotationStates({
@@ -739,7 +904,8 @@ const QuestionDefinition = (props) => {
         onClick={() => {
           setSelectedQuestion(index);
           dispatch(setCurrentQuestionDefinitionId(allQuestions[index]._id));
-          dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+          // dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+          dispatch(setCurrentQuestion(item.questionsName));
           dispatch(
             setCurrentSubQuestionParentId(allQuestions[index].parentQuestionId)
           );
@@ -771,11 +937,27 @@ const QuestionDefinition = (props) => {
               </IconButton>
             )}
 
+            {item.aiSuggestedMarks !== undefined && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+
+                  // Apply AI marks
+                  handleListClick(item, item.aiSuggestedMarks, index);
+                }}
+                className="rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100"
+                title="Click to apply AI suggested marks"
+              >
+                AI: {item.aiSuggestedMarks}
+              </button>
+            )}
+
             {/* INPUT BOX */}
             <div className="flex items-center rounded-lg border border-gray-300 bg-white px-2 py-1 shadow-sm">
               <input
                 className="bg-transparent h-7 w-full text-center text-[14px] font-semibold text-gray-700 focus:outline-none"
-                value={allotedMarks}
+                value={`${allotedMarks}/${item.maxMarks}`}
                 readOnly
               />
             </div>
@@ -840,30 +1022,40 @@ const QuestionDefinition = (props) => {
     try {
       dispatch(setIsLoadingTrue());
 
-      await captureScreenAndPhoto(window.webcamRef);
-
-      // ✅ Step 1: Submit current booklet first
-      const submitted = await submitCurrentBooklet();
-      if (!submitted) return;
+      // screenshot fail ho toh bhi submit chalna chahiye
+      try {
+        await captureEvaluationEvent({
+          event: "submit",
+          taskId: props.id,
+          answerPdfId: props.answerPdfDetailsId?._id,
+        });
+      } catch (e) {
+        console.warn("Screenshot failed, continuing:", e);
+      }
 
       const isLastBooklet =
         Number(taskDetails.currentFileIndex) >=
         Number(taskDetails.totalBooklets);
 
-      // ✅ Step 2: If LAST booklet → just finish
+      console.log(
+        "isLast?",
+        isLastBooklet,
+        taskDetails.currentFileIndex,
+        taskDetails.totalBooklets
+      );
+
+      const submitted = await submitCurrentBooklet();
+      if (!submitted) return;
+
       if (isLastBooklet) {
         navigate("/evaluator/assignedtasks");
         return;
       }
 
-      // ✅ Step 3: Otherwise move to next booklet
-      const taskId = taskDetails._id;
       const nextIndex = Number(taskDetails.currentFileIndex) + 1;
-
-      const response = await changeCurrentIndexById(taskId, nextIndex);
-      // console.log(response);
+      const response = await changeCurrentIndexById(taskDetails._id, nextIndex);
       dispatch(setCurrentBookletIndex(response));
-      window.location.reload();
+      // window.location.reload();
     } catch (error) {
       console.log(error);
       toast.error("Something went wrong");
@@ -918,7 +1110,8 @@ const QuestionDefinition = (props) => {
       const res = await submitTaskByType(
         currentBookletId,
         taskDetails._id,
-        timeTaken
+        timeTaken,
+        taskDetails.taskType // ← add
       );
 
       if (!res) {
@@ -927,7 +1120,7 @@ const QuestionDefinition = (props) => {
       }
 
       if (!res.success) {
-        toast.warning(res.message || "Submission failed");
+        // toast.warning(res.message || "Submission failed");
         navigate("/evaluator/assignedtasks");
         return false;
       }
@@ -1024,7 +1217,7 @@ const QuestionDefinition = (props) => {
             {/* RIGHT */}
             <div className="text-sm font-semibold">
               <span className="text-[16px] font-bold text-blue-600">
-                {totalMarks}
+                {totalMarks} /{props.totalMarks}
               </span>
               {/* <span className="ml-1 text-sm text-gray-500">
                 / {props.totalMarks}
@@ -1217,21 +1410,20 @@ const QuestionDefinition = (props) => {
 
       {props.submitModel && (
         <div className="bg-black fixed inset-0 z-50 flex items-center justify-center bg-opacity-50">
-          <div className="w-[50%] rounded-lg bg-white p-6 shadow-lg">
-            <div className="w-full rounded-lg border border-gray-300 bg-white p-3">
+          <div className="flex max-h-[90vh] w-[50%] flex-col rounded-lg bg-white p-6 shadow-lg">
+            <div className="flex-1 overflow-y-auto rounded-lg border border-gray-300 bg-white p-3">
               <h3 className="mb-3 text-sm font-semibold text-gray-700">
                 Marks Summary
               </h3>
 
               <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="bg-gray-100 text-left">
+                <thead className="sticky top-0 z-10 bg-gray-100">
+                  <tr className="text-left">
                     <th className="border px-3 py-2">Question No</th>
                     <th className="border px-3 py-2 text-center">Marks</th>
                     <th className="border px-3 py-2 text-center">Page No</th>
                   </tr>
                 </thead>
-
                 <tbody>
                   {sortedMarksData.map((item) => {
                     const pageData = props.confirmationData?.marks?.find(
@@ -1240,12 +1432,10 @@ const QuestionDefinition = (props) => {
 
                     return (
                       <tr key={item._id} className="hover:bg-gray-50">
-                        {/* Question Number */}
                         <td className="border px-3 py-2 font-medium text-gray-800">
                           Q{item.questionsName}
                         </td>
 
-                        {/* Marks */}
                         <td className="border px-3 py-2 text-center">
                           <span
                             className={`font-semibold ${
@@ -1262,7 +1452,6 @@ const QuestionDefinition = (props) => {
                           </span>
                         </td>
 
-                        {/* Page Number */}
                         <td className="border px-3 py-2 text-center text-gray-700">
                           {(pageData?.page ?? null) !== null
                             ? Number(pageData.page) - 1
@@ -1271,6 +1460,19 @@ const QuestionDefinition = (props) => {
                       </tr>
                     );
                   })}
+
+                  {/* TOTAL ROW */}
+                  <tr className="bg-blue-50 font-bold">
+                    <td className="border px-3 py-3 text-blue-700">TOTAL</td>
+
+                    <td className="border px-3 py-3 text-center">
+                      <span className="text-lg font-bold text-blue-600">
+                        {totalMarks} / {props.totalMarks}
+                      </span>
+                    </td>
+
+                    <td className="border px-3 py-3 text-center">-</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1284,9 +1486,43 @@ const QuestionDefinition = (props) => {
 
               <button
                 className="rounded-md bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700 disabled:opacity-60"
-                onClick={handleNextBooklet}
+                onClick={() => setShowSubmitConfirm(true)}
               >
                 Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSubmitConfirm && (
+        <div className="bg-black fixed inset-0 z-[60] flex items-center justify-center bg-opacity-50">
+          <div className="w-[400px] rounded-lg bg-white p-6 shadow-xl">
+            <h2 className="text-lg font-semibold text-gray-800">
+              Confirm Submission
+            </h2>
+
+            <p className="mt-3 text-sm text-gray-600">
+              Are you sure you want to submit this booklet? Once submitted, you
+              will not be able to modify the marks or annotations.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setShowSubmitConfirm(false)}
+                className="rounded-md border px-4 py-2 text-sm hover:bg-gray-100"
+              >
+                No
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowSubmitConfirm(false);
+                  handleNextBooklet();
+                }}
+                className="rounded-md bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700"
+              >
+                Yes, Submit
               </button>
             </div>
           </div>

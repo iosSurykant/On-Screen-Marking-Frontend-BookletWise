@@ -15,6 +15,7 @@ import CourseDetails from "views/admin/courseDetails";
 import CreateSchema from "views/admin/createSchema/createSchema";
 import Schema from "views/admin/schemas/Schema";
 import CreateSchemaStructure from "views/admin/createSchemaStructure/createSchemaStructure";
+import MIS from "views/admin/MIS/MIS";
 import SelectCoordinates from "views/admin/coordinates/SelectCoordinates";
 import CoordinateSelection from "views/admin/coordinates/CoordinateSelection";
 import Tasks from "views/admin/tasks/Tasks";
@@ -32,6 +33,8 @@ import AdminScanJob from "views/Scanner/Scanner/AdminScanJob";
 import AdminScan from "./views/qualitycontrol/Scanner/AdminScan";
 import Scannerfolder from "./views/Scanner/folder/Scannerfolder";
 import ProcessBooklets from "./views/Scanner/folder/ProcessBooklets";
+import AccessControl from "views/admin/accessControl/AccessControl";
+import EvaluatorCaptures from "views/admin/evaluatorCaptures/EvaluatorCaptures";
 import {
   BookOpen,
   ClipboardList,
@@ -39,11 +42,14 @@ import {
   FileText,
   GraduationCap,
   LayoutDashboard,
+  FileSpreadsheet,
   UserPlus,
   Users2,
   FolderClosed,
   Form,
   ScanQrCode,
+  ShieldCheck,
+  Camera,
 } from "lucide-react";
 import ScannerTasks from "./views/Scanner/Statistics/Statistics";
 
@@ -72,6 +78,22 @@ const routes = [
     path: "folder",
     icon: <FolderClosed className="h-6 w-6" />,
     component: <FolderStructure />,
+    hidden: false,
+  },
+  {
+    name: "Access Control",
+    layout: "/admin",
+    path: "access-control",
+    icon: <ShieldCheck className="h-6 w-6" />,
+    component: <AccessControl />,
+    hidden: false,
+  },
+  {
+    name: "Evaluator Captures",
+    layout: "/admin",
+    path: "evaluator-captures",
+    icon: <Camera className="h-6 w-6" />,
+    component: <EvaluatorCaptures />,
     hidden: false,
   },
   {
@@ -188,6 +210,14 @@ const routes = [
     path: "statistics",
     icon: <CiMemoPad className="h-6 w-6" />,
     component: <Statistics />,
+    hidden: false,
+  },
+  {
+    name: "MIS",
+    layout: "/admin",
+    path: "mis",
+    icon: <FileSpreadsheet className="h-6 w-6" />,
+    component: <MIS />,
     hidden: false,
   },
   {
@@ -321,7 +351,6 @@ const routes = [
     component: <AdminScanJob />, // or your actual JobQueue component
     hidden: true,
   },
-
   {
     name: "Process ScanBooklets",
     layout: "/modulater",

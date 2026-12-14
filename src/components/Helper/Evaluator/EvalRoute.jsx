@@ -475,78 +475,49 @@ export const getSubjectIdImgUrl = async (subjectCode, questionDefinitionId) => {
 export const submitTaskByType = async (
   answerPdfId,
   taskId,
-  timeTakenInMinutes
+  timeTakenInMinutes,
+  taskTypeFromCaller // ← new
 ) => {
   const token = localStorage.getItem("token");
+  if (!token) return { success: false, message: "Token missing" };
 
-  if (!token) {
-    console.error("❌ Token Missing");
-    return;
-  }
-
-  const userInfo = jwtDecode(token);
-  const userId = userInfo.userId;
+  const userId = jwtDecode(token).userId;
 
   try {
-    // -------------------------------
-    // 1️⃣ Get Evaluator Task List
-    // -------------------------------
-    const allTaskRes = await axios.get(
-      `${process.env.REACT_APP_API_URL}/api/tasks/getall/tasks/${userId}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
+    let type = taskTypeFromCaller?.toLowerCase().trim();
 
-    const taskList = Array.isArray(allTaskRes.data)
-      ? allTaskRes.data
-      : allTaskRes.data?.tasks || allTaskRes.data?.data || [];
-
-    const task = taskList.find((t) => String(t._id) === String(taskId));
-
-    if (!task) {
-      console.error("❌ Task Not Found");
-      return;
+    // fallback: sirf tab list se dhundo jab caller ne type nahi diya
+    if (!type) {
+      const allTaskRes = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/tasks/getall/tasks/${userId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const taskList = Array.isArray(allTaskRes.data)
+        ? allTaskRes.data
+        : allTaskRes.data?.tasks || allTaskRes.data?.data || [];
+      const task = taskList.find((t) => String(t._id) === String(taskId));
+      type = task?.taskType?.toLowerCase().trim();
     }
 
-    const type = task.taskType?.toLowerCase().trim();
-
-    console.log("🧠 Submit API TaskType:", type);
-
-    let response;
-
-    // -------------------------------
-    // 2️⃣ Route Submit API
-    // -------------------------------
+    let url;
     if (type === "question" || type === "questions") {
-      response = await axios.put(
-        `${process.env.REACT_APP_API_URL}/api/tasks/completedbooklet/${answerPdfId}/${userId}`,
-        {
-          submitted: timeTakenInMinutes,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+      url = `/api/tasks/completedbooklet/${answerPdfId}/${userId}`;
     } else if (type === "booklet") {
-      response = await axios.put(
-        `${process.env.REACT_APP_API_URL}/api/booklet-tasks/complete/${answerPdfId}/${userId}`,
-        {
-          submitted: timeTakenInMinutes,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-    } else {
-      console.error("❌ Unknown taskType:", type);
-      return;
-    }
+      url = `/api/booklet-tasks/complete/${answerPdfId}/${userId}`;
+    } 
+    // else {
+    //   return { success: false, message: `Unknown taskType: ${type}` };
+    // }
 
+    const response = await axios.put(
+      `${process.env.REACT_APP_API_URL}${url}`,
+      { submitted: timeTakenInMinutes },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
     return response.data;
   } catch (error) {
     console.error("🚨 Submit Resolver Error:", error);
-    return error?.response?.data || error;
+    return error?.response?.data || { success: false, message: "Submit failed" };
   }
 };
 

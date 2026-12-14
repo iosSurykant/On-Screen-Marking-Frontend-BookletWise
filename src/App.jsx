@@ -23,6 +23,9 @@ import CheckModuler from "views/reviewer/CheckModule/CheckModule";
 import CheckModulers from "views/head/CheckModule/CheckModule";
 import QAModulers from "views/qualitycheck/CheckModule/CheckModule";
 import Principal from "layouts/final_authority/Index";
+import axios from "axios";
+import DeviceBlocked from "views/auth/DeviceBlocked";
+import { getLocalIdentity } from "helper/deviceIdentity";
 // import Head from "layouts/head/index";
 
 import { rehydrateToken } from "./store/authSlice";
@@ -37,6 +40,8 @@ const App = () => {
 
   const token = localStorage.getItem("token");
   const [user, setUser] = useState(token);
+  const [blocked, setBlocked] = useState(null);
+  const [accessChecked, setAccessChecked] = useState(false);
 
   const getRoleFromToken = () => {
     if (!token) return null;
@@ -50,6 +55,51 @@ const App = () => {
   };
 
   const role = getRoleFromToken();
+
+  /**
+   * Device access control (MAC / IP allow-list)
+   * - checks once on page load
+   * - and watches every later API response for a "device not allowed" 403
+   */
+  useEffect(() => {
+    // 1) ask the device agent on this PC for its IP + MAC, 2) send them to the backend, which checks the database.
+    //    Without the agent the body is empty and the backend falls back to what it can see itself (ARP table).
+    const accessUrl = `${
+      process.env.REACT_APP_ACCESS_URL || process.env.REACT_APP_API_URL
+    }/api/access/check`;
+    (async () => {
+      try {
+        const identity = await getLocalIdentity();
+        await axios.post(accessUrl, identity || {}, { timeout: 8000 });
+      } catch (e) {
+        if (e?.response?.data?.code === "DEVICE_NOT_ALLOWED") {
+          setBlocked(e.response.data);
+        }
+      } finally {
+        // whatever the answer (also "server not reachable"), stop waiting so the app never hangs on a blank screen
+        setAccessChecked(true);
+      }
+    })();
+
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error?.response?.data?.code === "DEVICE_NOT_ALLOWED") {
+          setBlocked(error.response.data);
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    // Also listen for blocks reported by helper/api_helper.js (its own axios instance)
+    const onBlocked = (e) => setBlocked(e.detail);
+    window.addEventListener("device-blocked", onBlocked);
+
+    return () => {
+      axios.interceptors.response.eject(interceptorId);
+      window.removeEventListener("device-blocked", onBlocked);
+    };
+  }, []);
 
   /**
    * Fetch logged-in user details
@@ -198,6 +248,20 @@ const App = () => {
       window.removeEventListener("beforeunload", handleUnload);
     };
   }, []);
+
+  // Must stay AFTER all hooks. Shows the "Access denied" screen for blocked devices.
+  if (blocked) {
+    return <DeviceBlocked info={blocked} />;
+  }
+
+  // Wait for the first access check, so a blocked device never sees the login page flash up.
+  if (!accessChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
+        Checking access…
+      </div>
+    );
+  }
 
   return (
     <>

@@ -15,6 +15,7 @@ const Modal = ({ user, isOpen, setIsOpen }) => {
     subjectCode: [],
     maxBooklets: "",
     changepassword: "",
+    limitType: "total",
     deputyHead: "",
   });
 
@@ -36,12 +37,13 @@ const Modal = ({ user, isOpen, setIsOpen }) => {
         permissions: user.permissions || [],
         subjectCode: user.subjectCode || [],
         maxBooklets: user.maxBooklets || "",
+        limitType: user.limitType || "",
         changepassword: user.changepassword || "",
         evaluators: user.evaluators || [],
         deputyHead: user?.deputyHead, // ✅ ADD THIS
       });
 
-      setSelectedEvaluators(user.evaluators || []); // ✅ IMPORTANT
+      setSelectedEvaluators(user.evaluators || []);
     }
   }, [user]);
 
@@ -315,7 +317,7 @@ const Modal = ({ user, isOpen, setIsOpen }) => {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-6">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-4">
                     <div>
                       <label
                         htmlFor="email"
@@ -379,20 +381,62 @@ const Modal = ({ user, isOpen, setIsOpen }) => {
 
                     {formData.role !== "admin" &&
                       formData.role !== "reviewer" && (
-                        <div>
-                          <label
-                            htmlFor="maxBooklets"
-                            className="block text-sm font-medium text-gray-700 dark:text-white"
-                          >
-                            Maximum Booklets
-                          </label>
+                        <div className="sm:col-span-2">
+                          <div className="flex items-center justify-between">
+                            <label
+                              htmlFor="maxBooklets"
+                              className="text-sm font-medium text-gray-700 dark:text-white"
+                            >
+                              Maximum Booklet
+                            </label>
+
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {formData.limitType?.toLowerCase() === "perday"
+                                  ? "Per Day"
+                                  : "Total"}
+                              </span>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    limitType:
+                                      prev.limitType?.toLowerCase() === "perday"
+                                        ? "total"
+                                        : "perDay",
+                                  }));
+                                }}
+                                className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors ${
+                                  formData.limitType?.toLowerCase() === "perday"
+                                    ? "bg-indigo-600"
+                                    : "bg-gray-300"
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                    formData.limitType?.toLowerCase() ===
+                                    "perday"
+                                      ? "translate-x-5"
+                                      : "translate-x-1"
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+
                           <input
-                            type="text"
+                            type="number"
                             id="maxBooklets"
                             value={formData.maxBooklets}
                             onChange={handleInputChange}
-                            className="mt-1 w-full rounded-lg border border-gray-300 p-1 text-sm shadow-sm focus:border-none focus:border-indigo-500 focus:outline-none focus:ring focus:ring-indigo-500 dark:border-gray-700 dark:bg-navy-900 dark:text-white sm:p-3"
-                            placeholder="Enter Maximum Booklets"
+                            className="mt-2 w-full rounded-lg border border-gray-300 p-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring focus:ring-indigo-500 dark:border-gray-700 dark:bg-navy-900 dark:text-white"
+                            placeholder={
+                              formData.limitType?.toLowerCase() === "perday"
+                                ? "Enter Per Day Limit"
+                                : "Enter Total Limit"
+                            }
                           />
                         </div>
                       )}

@@ -106,7 +106,21 @@ const ReassignModal = ({
      SUBMIT REASSIGN
   ------------------------------------------------- */
   const handleReassign = async () => {
-    if (!selectedUserId || transferCount < 1) return;
+    console.log({
+      selectedUserId,
+      transferCount,
+      maxTransferCount,
+    });
+
+    if (!selectedUserId) {
+      toast.error("Please select a user");
+      return;
+    }
+
+    if (!transferCount) {
+      toast.error("Please select transfer count");
+      return;
+    }
 
     const token = localStorage.getItem("token");
     const decodedToken = JSON.parse(atob(token.split(".")[1]));
@@ -114,16 +128,18 @@ const ReassignModal = ({
     const payload = {
       fromTaskId: currentTask._id,
       toUserId: selectedUserId,
-      transferCount: transferCount,
+      transferCount: Number(transferCount),
       reassignedBy: decodedToken.userId,
       taskType: currentTask.taskType,
-      reassignType: reassignType,
+      reassignType,
     };
+
+    console.log("Payload", payload);
 
     try {
       setSubmitting(true);
 
-      await axios.post(
+      const res = await axios.post(
         `${process.env.REACT_APP_API_URL}/api/tasks/reassign/pending-booklets`,
         payload,
         {
@@ -133,15 +149,15 @@ const ReassignModal = ({
         }
       );
 
+      console.log(res.data);
+
+      toast.success("Reassigned successfully");
+
       setShowPendingModal(false);
     } catch (error) {
-      console.error("Reassign failed", error);
+      console.error(error);
 
-      const message =
-        error?.response?.data?.message ||
-        "Reassignment failed. Please try again.";
-
-      toast.error(message);
+      toast.error(error?.response?.data?.message || "Reassignment failed.");
     } finally {
       setSubmitting(false);
     }

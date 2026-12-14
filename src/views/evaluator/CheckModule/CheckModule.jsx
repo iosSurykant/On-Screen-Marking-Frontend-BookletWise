@@ -9,6 +9,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import QuestionSection from "components/QuestionSection/QuestionSection";
 import { useSelector, useDispatch } from "react-redux";
 import { logout } from "../../../store/authSlice";
+import useKeyboardSecurity from "../../../hook/useKeyboardSecurity";
 import { FiClock } from "react-icons/fi";
 import avatar from "assets/img/avatars/avatar4.png";
 import {
@@ -33,6 +34,7 @@ import EvalQuestionModal from "components/modal/EvalQuestionModal";
 import LineLoader from "UI/LineLoader/LineLoader";
 import { io } from "socket.io-client";
 import useInactivityLogout from "../../../hook/InactivityTracker";
+import useEvaluationCapture from "../../../hook/useEvaluationCapture";
 import { toast } from "react-toastify";
 const CheckModule = () => {
   const [answerSheetCount, setAnswerSheetCount] = useState(null);
@@ -40,12 +42,16 @@ const CheckModule = () => {
   const [answerPdfDetails, setAnswerPdfDetails] = useState(null);
   const [showloader, setShowLoader] = useState(false);
   const [imageObj, setImageObj] = useState(null);
+  const [showFullscreenPopup, setShowFullscreenPopup] = useState(false);
+  const [fullscreenEnabled, setFullscreenEnabled] = useState(false);
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [taskdetails, settaskdetails] = useState({});
   const [totalMarksToDisplay, settotalMarksToDisplay] = useState(null);
   const [TotalMarks, setTotalMarks] = useState(null);
   const hasInitializedIndex = useRef(false);
   const [submitModel, setsubmitModel] = useState(false);
   const [schemaDetails, setschemaDetails] = useState(null);
+  const [aiResult, setAiResult] = useState(null);
 
   // Local timer display string (HH:MM:SS)
   const [remainingTimeStr, setRemainingTimeStr] = useState("00:00:00");
@@ -82,6 +88,15 @@ const CheckModule = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [questionDef, setquestionDef] = useState({});
+  const [securityEnabled, setSecurityEnabled] = useState(false);
+
+  useEffect(() => {
+    if (answerPdfDetails && !showloader) {
+      setSecurityEnabled(true);
+    }
+  }, [answerPdfDetails, showloader]);
+
+  useKeyboardSecurity(securityEnabled);
 
   // console.log(totalMarksToDisplay);
   // console.log(TotalMarks);
@@ -118,6 +133,7 @@ const CheckModule = () => {
       }
     }, 1000);
   }, [answerPdfDetails]);
+
   const startLocalTickPage = useCallback(() => {
     if (PagetickIntervalRef.current) return;
     pageTimer.current = 0;
@@ -146,6 +162,21 @@ const CheckModule = () => {
   //     stopLocalTick();
   //   };
   // }, [answerPdfDetails]);
+
+  useEffect(() => {
+    const threshold = 160;
+
+    const interval = setInterval(() => {
+      const widthDiff = window.outerWidth - window.innerWidth;
+      const heightDiff = window.outerHeight - window.innerHeight;
+
+      const opened = widthDiff > threshold || heightDiff > threshold;
+
+      setDevToolsOpen(opened);
+    }, 500);
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (blankCheck) {
@@ -205,6 +236,13 @@ const CheckModule = () => {
     newSocket.on("connect", () => {
       // console.log("Socket connected:", newSocket.id);
 
+      console.log("CONNECTED");
+
+      console.log("EMIT start-evaluation", {
+        taskId,
+        answerPdfId,
+      });
+
       newSocket.emit("join-timerRoom", { taskId });
       newSocket.emit("start-evaluation", { taskId, answerPdfId });
     });
@@ -256,6 +294,9 @@ const CheckModule = () => {
       socket.off("annotations-updated", handleAnnotations);
     };
   }, [socket]);
+
+  // photo + screenshot when evaluation starts, then every 5 minutes
+  useEvaluationCapture({ taskId: id, answerPdfId: answerPdfDetails?._id });
 
   useInactivityLogout(() => {
     dispatch(logout());
@@ -408,6 +449,62 @@ const CheckModule = () => {
 
   const isDisabled = pageTimer.current > schemaDetails?.perPage || blankCheck;
 
+  const requestFullscreen = async () => {
+    const element = document.documentElement;
+
+    try {
+      if (element.requestFullscreen) {
+        await element.requestFullscreen();
+      } else if (element.webkitRequestFullscreen) {
+        await element.webkitRequestFullscreen();
+      } else if (element.msRequestFullscreen) {
+        await element.msRequestFullscreen();
+      }
+
+      setFullscreenEnabled(true);
+      setShowFullscreenPopup(false);
+    } catch (err) {
+      console.error("Fullscreen failed", err);
+    }
+  };
+
+  useEffect(() => {
+    if (!showloader) {
+      requestFullscreen();
+    }
+  }, [showloader]);
+
+  const exitEvaluation = async () => {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+
+    navigate("/evaluator/default");
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const isFullscreen =
+        !!document.fullscreenElement || !!document.webkitFullscreenElement;
+
+      setFullscreenEnabled(isFullscreen);
+      setShowFullscreenPopup(!isFullscreen);
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+
+      document.removeEventListener(
+        "webkitfullscreenchange",
+        handleFullscreenChange
+      );
+    };
+  }, []);
+
   // ---- Image icons & handling (unchanged) ----
   const svgFiles = [
     "/pageicons/red.png",
@@ -440,7 +537,9 @@ const CheckModule = () => {
             key={index}
             onClick={() => {
               if (!isDisabled) {
-                toast.warning("spend atleast 15 seconds");
+                toast.warning(
+                  `spend atleast ${schemaDetails?.perPage} seconds`
+                );
                 return;
               }
 
@@ -567,6 +666,85 @@ const CheckModule = () => {
   } else {
     return (
       <>
+        {showFullscreenPopup && (
+          <>
+            {/* Overlay */}
+            <div className="bg-black/70 fixed inset-0 z-[9998] backdrop-blur-sm" />
+
+            {/* Popup */}
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center">
+              <div className="w-[500px] overflow-hidden rounded-2xl bg-white shadow-2xl">
+                {/* Header */}
+                <div className="bg-red-600 px-6 py-4">
+                  <h2 className="text-center text-2xl font-bold text-white">
+                    ⚠ Security Warning
+                  </h2>
+                </div>
+
+                {/* Body */}
+                <div className="px-8 py-6 text-center">
+                  <h3 className="text-xl font-semibold text-gray-800">
+                    Fullscreen Mode Required
+                  </h3>
+
+                  <p className="mt-4 leading-7 text-gray-600">
+                    You have exited fullscreen mode.
+                    <br />
+                    Evaluation is only allowed in fullscreen mode.
+                  </p>
+
+                  <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-left">
+                    <p className="font-semibold text-amber-800">
+                      Important Instructions
+                    </p>
+
+                    <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-amber-700">
+                      <li>Remain in fullscreen throughout the evaluation.</li>
+                      <li>
+                        Browser shortcuts and developer tools are restricted.
+                      </li>
+                      <li>
+                        Repeated violations may automatically terminate your
+                        evaluation.
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Buttons */}
+                  <div className="mt-8 flex gap-4">
+                    <button
+                      onClick={requestFullscreen}
+                      className="flex-1 rounded-lg bg-green-600 px-2 py-1 font-semibold text-white transition hover:bg-green-700"
+                    >
+                      Continue
+                    </button>
+
+                    <button
+                      onClick={exitEvaluation}
+                      className="flex-1 rounded-lg border border-red-500 px-2 py-1 font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                      Exit Evaluation
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {devToolsOpen && (
+          <div className="bg-black fixed inset-0 z-[99999] flex items-center justify-center">
+            <div className="text-center">
+              <h1 className="text-4xl font-bold text-white">
+                Developer Tools Detected
+              </h1>
+
+              <p className="mt-4 text-lg text-gray-300">
+                Please close Developer Tools to continue the evaluation.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="flex w-full items-center border-b bg-white px-6 shadow-sm">
           {/* LEFT SECTION */}
           <div className="flex w-[50%] items-center">
@@ -735,7 +913,7 @@ const CheckModule = () => {
             {/* HEADER */}
             <div className="sticky top-0 z-10 border-b bg-white px-2 py-2 text-center shadow-sm">
               <h2 className="p-2 text-[20px] font-semibold text-gray-700 md:text-[17px]">
-                Answer Sheet Count
+                Page Count
                 <span className="ml-1 font-bold">{Imgicons?.length || 0}</span>
               </h2>
             </div>
@@ -751,11 +929,11 @@ const CheckModule = () => {
             <div className="space-y-1 bg-[#F3F4F6] px-3 py-2 text-xs text-gray-600">
               <div className="mb-2 flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-red-500" />
-                Not View
+                Not Viewed
               </div>
               <div className="mb-2 flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-yellow-500" />
-                View
+                Viewed
               </div>
               <div className="flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-green-600" />
@@ -770,7 +948,7 @@ const CheckModule = () => {
                 className="text-md w-full rounded-lg bg-[#3E5C8A] py-2 font-medium text-white transition hover:bg-[#2f4a73]"
                 onClick={() => setShowQuestionModal(true)}
               >
-                Show Questions
+                Show Modal Q/A
               </button>
             </div>
           </div>
@@ -786,6 +964,7 @@ const CheckModule = () => {
               taskdetails={taskdetails}
               setblankCheck={setblankCheck}
               userDetails={userDetails}
+              setAiResult={setAiResult}
             />
           </div>
 
@@ -800,6 +979,7 @@ const CheckModule = () => {
               setTotalMarks={setTotalMarks}
               setsubmitModel={setsubmitModel}
               submitModel={submitModel}
+              totalMarks={TotalMarks}
               allPagesVisited={allPagesVisited}
               socket={socket}
               id={id}
@@ -807,6 +987,7 @@ const CheckModule = () => {
               confirmationData={confirmationData}
               answerPdfDetailsId={answerPdfDetails}
               schemaDetails={schemaDetails}
+              aiResult={aiResult}
             />
           </div>
         </div>

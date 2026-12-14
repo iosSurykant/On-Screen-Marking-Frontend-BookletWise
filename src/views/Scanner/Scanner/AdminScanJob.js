@@ -525,7 +525,7 @@ const AdminScanJob = () => {
   useEffect(() => {
     if (!baseUrl) return;
 
-    const protocol = window.location.protocol === "https:" ? "wss" : "wss";
+    const protocol = window.location.protocol === "https:" ? "ws" : "ws";
     const wsUrl = `${protocol}://${baseUrl}/ws`;
 
     const ws = new WebSocket(wsUrl);
@@ -538,6 +538,8 @@ const AdminScanJob = () => {
     };
 
     ws.onmessage = async (event) => {
+      console.log("WS DATA RECEIVED =>", event.data);
+
       if (event.data === "success") return;
       if (fileClosingRef.current) return;
 
@@ -812,26 +814,24 @@ const AdminScanJob = () => {
 
   const handleStart = async () => {
     try {
-      // 1️⃣ Pick CSV file location
-      fileHandleRef.current = await window.showSaveFilePicker({
-        suggestedName: "live_data.csv",
-        types: [
-          {
-            description: "CSV File",
-            accept: { "text/csv": [".csv"] },
-          },
-        ],
-      });
-
-      // 2️⃣ Create writable once
-      writableRef.current = await fileHandleRef.current.createWritable();
-
-      // 3️⃣ Write BOM for Excel
-      await writableRef.current.write("\uFEFF");
+      // Pick CSV file location only if File System Access API is available (requires HTTPS or localhost)
+      if (window.showSaveFilePicker) {
+        fileHandleRef.current = await window.showSaveFilePicker({
+          suggestedName: "live_data.csv",
+          types: [
+            { description: "CSV File", accept: { "text/csv": [".csv"] } },
+          ],
+        });
+        writableRef.current = await fileHandleRef.current.createWritable();
+        await writableRef.current.write("\uFEFF");
+      } else {
+        // Not available on HTTP + IP — skip file picker, scanning still works
+        fileHandleRef.current = null;
+        writableRef.current = null;
+      }
 
       headerWrittenRef.current = false;
 
-      // 4️⃣ Start scanning
       setScanning(true);
       const folderName = localStorage.getItem("folderName");
       const templateId = localStorage.getItem("templateId");
@@ -840,15 +840,15 @@ const AdminScanJob = () => {
         return;
       }
 
-      const token = localStorage.getItem("token");
       await scanFiles(folderName, templateId, dbState);
     } catch (error) {
+      // Ignore user cancelling the file picker (AbortError)
+      if (error?.name === "AbortError") return;
       console.error(error);
       if (error?.response?.data) toast.error(error.response.data);
     } finally {
       setScanning(false);
 
-      // 5️⃣ Close CSV file safely
       if (writableRef.current) {
         await writableRef.current.close();
         toast.success("CSV file saved and closed!");

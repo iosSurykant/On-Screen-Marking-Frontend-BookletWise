@@ -20,6 +20,7 @@ const CreateUser = () => {
     password_confirmation: "",
     subjectCode: [],
     maxBooklets: "",
+    limitType: "total",
   });
   const [loading, setLoading] = useState(false);
   const [visibility, setVisibility] = useState(false);
@@ -28,6 +29,7 @@ const CreateUser = () => {
   const [showSubjects, setShowSubjects] = useState(false);
   const [showMaximumAllot, setShowMaximumAllot] = useState(false);
   const [evaluators, setEvaluators] = useState([]);
+  const [isPerDayLimit, setIsPerDayLimit] = useState(false);
   const [selectedEvaluators, setSelectedEvaluators] = useState([]);
   const [showEvaluators, setShowEvaluators] = useState(false);
 
@@ -53,6 +55,9 @@ const CreateUser = () => {
   };
 
   useEffect(() => {
+    setShowEvaluators(false);
+    setSelectedEvaluators([]);
+
     if (userDetails.role) {
       if (userDetails.role === "admin") {
         setUserDetails({
@@ -595,21 +600,48 @@ const CreateUser = () => {
               </div>
               {showMaximumAllot ? (
                 <div className="col-span-6 sm:col-span-3">
-                  <label
-                    htmlFor="Email"
-                    className="sm:text-md block text-sm font-medium text-gray-700 dark:text-white"
-                  >
-                    Maximum Booklet:
-                  </label>
+                  <div className="mb-2 flex items-center gap-3">
+                    <label
+                      htmlFor="maxBooklets"
+                      className="text-sm font-medium text-gray-700 dark:text-white"
+                    >
+                      Maximum Booklet:
+                    </label>
+
+                    <span className="text-sm font-medium text-gray-700 dark:text-white">
+                      {isPerDayLimit ? "Per Day Limit" : "Total Limit"}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newValue = !isPerDayLimit;
+
+                        setIsPerDayLimit(newValue);
+
+                        setUserDetails({
+                          ...userDetails,
+                          limitType: newValue ? "perDay" : "total",
+                        });
+                      }}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                        isPerDayLimit ? "bg-blue-600" : "bg-gray-300"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                          isPerDayLimit ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
                   <input
                     type="text"
                     id="maxBooklets"
                     name="maxBooklets"
                     placeholder="Enter Max Booklets"
-                    className="mt-1 w-full rounded-md border border-gray-300 bg-gray-50 p-1 text-gray-700 focus:border-none focus:border-indigo-500 focus:outline-none focus:ring focus:ring-indigo-500 dark:border-gray-700 dark:bg-navy-900 dark:text-white sm:p-2"
-                    //                   className="mt-1 w-full rounded-md border-gray-300 bg-gray-50 p-1 text-gray-700 focus:border-indigo-500 focus:ring focus:ring-indigo-500 dark:bg-navy-900 dark:text-white sm:p-2"
-                    // disabled={!showMaximumAllot}
-
+                    className="w-full rounded-md border border-gray-300 bg-gray-50 p-1 text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring focus:ring-indigo-500 dark:border-gray-700 dark:bg-navy-900 dark:text-white sm:p-2"
                     onChange={(e) =>
                       setUserDetails({
                         ...userDetails,
@@ -1047,9 +1079,9 @@ const CreateUser = () => {
                     "Create User"
                   )}
                 </button>
-                {/* <h2 className="rounded-md bg-indigo-600 px-2 py-1 text-lg text-white transition-all duration-300 hover:bg-indigo-700 sm:px-2 sm:py-1 lg:px-4 lg:py-2">
+                <h2 className="rounded-md bg-indigo-600 px-2 py-1 text-lg text-white transition-all duration-300 hover:bg-indigo-700 sm:px-2 sm:py-1 lg:px-4 lg:py-2">
                   <Link to={"/admin/uploadcsv"}>Create user by CSV</Link>
-                </h2> */}
+                </h2>
               </div>
             </form>
           </div>

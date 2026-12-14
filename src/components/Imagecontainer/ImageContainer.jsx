@@ -12,6 +12,7 @@ import throttle from "lodash.throttle";
 import { jwtDecode } from "jwt-decode";
 import { getAllEvaluatorTasks } from "components/Helper/Evaluator/EvalRoute";
 import socket from "../../services/socket/socket";
+
 import {
   addComment,
   updateComment,
@@ -106,6 +107,7 @@ const ImageContainer = (props) => {
   const [drawing, setDrawing] = useState([]); // Store strokes
   const evaluatorState = useSelector((state) => state.evaluator);
   const [scalePercent, setScalePercent] = useState(100);
+  const [allQuestions, setAllQuestions] = useState([]);
   const [isZoomMenuOpen, setIsZoomMenuOpen] = useState(false);
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   // const [canvasStates, setCanvasStates] = useState({});
@@ -521,6 +523,55 @@ const ImageContainer = (props) => {
   //   }
   // }, [drawing, scale, startDrawing, currentStrokeWidth, selectedColor]);
 
+  // useEffect(() => {
+  //   if (!props.aiResult?.results) return;
+
+  //   Object.values(props.aiResult.results).forEach((item) => {
+  //     dispatch(
+  //       addMark({
+  //         id: crypto.randomUUID(),
+  //         page: item.page,
+  //         marks: item.marks_awarded,
+  //         maxMarks: item.max_marks,
+
+  //         x: 100,
+  //         y: 100,
+
+  //         answerPdfId: currentAnswerPdfId,
+  //       })
+  //     );
+  //   });
+  // }, [props.aiResult]);
+
+  // useEffect(() => {
+  //   if (!props.aiResult) return;
+
+  //   console.log("AI Response:", props.aiResult);
+  //   console.log("Current Page:", currentIndex);
+  //   console.log("Marks Before Add:", marksStore);
+
+  //   Object.entries(props.aiResult).forEach(([questionNo, aiData]) => {
+  //     const pageNumber = aiData.pages?.[0];
+
+  //     console.log("Question:", questionNo);
+  //     console.log("AI Page:", pageNumber);
+  //     console.log("AI Marks:", aiData.marks);
+
+  //     dispatch(
+  //       addMark({
+  //         id: crypto.randomUUID(),
+  //         pageNumber: Number(pageNumber),
+  //         page: Number(pageNumber),
+  //         marks: aiData.marks,
+  //         x: 120,
+  //         y: 120,
+  //         answerPdfId: currentAnswerPdfId,
+  //         synced: false,
+  //       })
+  //     );
+  //   });
+  // }, [props.aiResult]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -884,6 +935,7 @@ const ImageContainer = (props) => {
     const currentTimeStamp = new Date().toLocaleString();
 
     const currentUUID = uuidv4();
+
     console.log("Generated UUID:", currentUUID);
     console.log("UUID Type:", typeof currentUUID);
 
@@ -934,7 +986,8 @@ const ImageContainer = (props) => {
         width: stageWidth,
         height: stageHeight,
         id: currentUUID,
-        timeStamps: currentUUID,
+        timeStamps: currentTimeStamp,
+        //timeStamps: currentUUID,
         taskId: props.id,
         answerPdfId: currentAnswerPdfId,
         userId: props.taskdetails?.userId,
@@ -966,7 +1019,8 @@ const ImageContainer = (props) => {
       iconUrl,
       type: iconType,
       question: currentQuestionNo,
-      timeStamps: currentUUID,
+      timeStamps: currentTimeStamp,
+      //timeStamps: currentUUID,
       page: currentIndex,
       x,
       y,
@@ -1286,6 +1340,8 @@ const ImageContainer = (props) => {
           comments={comments}
           setRotation={setRotation}
           setcomments={setcomments}
+          taskId={props.id}
+          setAiResult={props.setAiResult}
         />
       </div>
       {/* Image Viewer Section */}
@@ -1586,11 +1642,11 @@ const ImageContainer = (props) => {
 
                           {icon.iconUrl === null ? (
                             // ✅ SHOW MARK (iconUrl is null = mark mode)
-                            <div className="mt-2 text-center text-xl font-semibold text-gray-700">
+                            <div className="mt-2 text-center text-3xl font-semibold text-gray-700">
                               <span className="mr-1">{`Q${icon.question}`}</span>
                               →
                               <span
-                                className={`ml-1 inline-flex min-w-[1.5rem] items-center justify-center rounded-full bg-gray-50 p-1 font-extrabold ${checkClass}`}
+                                className={`ml-1 inline-flex min-w-[3rem] items-center justify-center rounded-full bg-gray-50 p-1 text-3xl font-extrabold ${checkClass}`}
                               >
                                 {icon.mark}
                               </span>
@@ -1608,9 +1664,9 @@ const ImageContainer = (props) => {
                             />
                           )}
 
-                          {/* <div className="text-md mt-1 text-center font-extrabold italic text-gray-700 opacity-75">
+                          <div className="text-md mt-1 text-center font-extrabold italic text-gray-700 opacity-75">
                             {icon.timeStamps}
-                          </div> */}
+                          </div>
                         </div>
                       </Rnd>
                     );

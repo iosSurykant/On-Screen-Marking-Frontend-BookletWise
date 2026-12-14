@@ -18,6 +18,8 @@ import axios from "axios";
 import { getAllUsers } from "services/common";
 import socket from "../../../services/socket/socket";
 import Tooltip from "@mui/material/Tooltip";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 
 // Initialize socket connection
 // const socket = io(process.env.REACT_APP_API_URL, {
@@ -61,11 +63,43 @@ const Booklets = () => {
   const [assignTask, setAssignTask] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [backendFiles, setBackendFiles] = useState([]);
+  const [openBackendDialog, setOpenBackendDialog] = useState(false);
   const [deleteType, setDeleteType] = useState("single"); // single | range | all
   const [range, setRange] = useState({ from: "", to: "" });
   const token = localStorage.getItem("token");
   const fileInputRef = useRef(null);
   console.log(showAssignBookletModal);
+  const [anchorEl, setAnchorEl] = useState(null);
+
+  const openMenu = (event, row) => {
+    setAnchorEl(event.currentTarget);
+    setCurrentBookletDetails(row);
+  };
+
+  const closeMenu = () => {
+    setAnchorEl(null);
+  };
+
+  const fetchBackendPDFs = async (subjectCode) => {
+    console.log("Subject Code:", subjectCode);
+    try {
+      const res = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/tasks/pdfs/${subjectCode}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      setBackendFiles(res.data.data);
+      setOpenBackendDialog(true);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to fetch PDFs");
+    }
+  };
 
   useEffect(() => {
     // Check if the `dark` mode is applied to the `html` element
@@ -133,7 +167,7 @@ const Booklets = () => {
     }
   }, [currentBookletDetails]);
 
-  console.log("Abhi Tests", currentBookletDetails);
+  console.log("Tests", currentBookletDetails);
 
   useEffect(() => {
     const handleFolderList = (folderList) => {
@@ -270,6 +304,168 @@ const Booklets = () => {
     }
   };
 
+  // const handleFileUpload = async (event) => {
+  //   const files = Array.from(event.target.files);
+
+  //   if (!files.length) return;
+
+  //   const subjectCode = currentBookletDetails?.folderName;
+
+  //   const BATCH_SIZE = 10;
+
+  //   // 🔹 Split into batches
+  //   const chunkArray = (array, size) => {
+  //     const result = [];
+
+  //     for (let i = 0; i < array.length; i += size) {
+  //       result.push(array.slice(i, i + size));
+  //     }
+
+  //     return result;
+  //   };
+
+  //   const batches = chunkArray(files, BATCH_SIZE);
+
+  //   try {
+  //     for (const batch of batches) {
+  //       /* =========================================
+  //      ✅ NODE API
+  //     ========================================= */
+  //       const nodeForm = new FormData();
+
+  //       batch.forEach((file) => {
+  //         nodeForm.append("file", file);
+  //       });
+
+  //       nodeForm.append("subjectCode", subjectCode);
+
+  //       const nodeRequest = axios.post(
+  //         `${process.env.REACT_APP_API_URL}/api/bookletprocessing/uploadingbooklets`,
+  //         nodeForm,
+  //         {
+  //           headers: {
+  //             "Content-Type": "multipart/form-data",
+  //             Authorization: `Bearer ${token}`,
+  //           },
+  //         }
+  //       );
+
+  //       /* =========================================
+  //      ✅ GET LIMIT + TEMPLATE ID
+  //     ========================================= */
+  //       const configResponse = await axios.get(
+  //         `${
+  //           process.env.REACT_APP_API_URL
+  //         }/api/tasks/subjectcode?subjectcode=${encodeURIComponent(
+  //           subjectCode
+  //         )}`,
+  //         {
+  //           headers: {
+  //             Authorization: `Bearer ${token}`,
+  //           },
+  //         }
+  //       );
+
+  //       console.log("CONFIG RESPONSE:", configResponse.data);
+
+  //       // Response:
+  //       // {
+  //       //   numberOfPage: 26,
+  //       //   templateId: 16352
+  //       // }
+
+  //       const limit = configResponse?.data?.numberOfPage;
+  //       const templateId = configResponse?.data?.templateId;
+
+  //       /* =========================================
+  //      ✅ .NET API
+  //     ========================================= */
+  //       const dotnetRequests = batch
+  //         .filter(
+  //           (file) =>
+  //             file.type === "application/pdf" ||
+  //             file.type === "application/zip" ||
+  //             file.type === "application/x-zip-compressed"
+  //         )
+  //         .map(async (file) => {
+  //           try {
+  //             const form = new FormData();
+
+  //             // ⚠️ API expects "files"
+  //             form.append("files", file);
+
+  //             const response = await axios.post(
+  //               `${
+  //                 process.env.REACT_APP_BACKEND_URL
+  //               }api/OmrProcessing/Extr&QCMili?SubjectId=${encodeURIComponent(
+  //                 subjectCode
+  //               )}&limit=${limit}&templateId=${templateId}`,
+  //               form,
+  //               {
+  //                 headers: {
+  //                   accept: "*/*",
+  //                   "Content-Type": "multipart/form-data",
+  //                 },
+  //               }
+  //             );
+
+  //             console.log("DOTNET RESPONSE:", response.data);
+
+  //             return response.data;
+  //           } catch (error) {
+  //             console.error(
+  //               "DOTNET API ERROR:",
+  //               error?.response?.data || error
+  //             );
+  //           }
+  //         });
+
+  //       /* =========================================
+  //      🚀 RUN BOTH APIs
+  //     ========================================= */
+  //       await Promise.all([nodeRequest, ...dotnetRequests]);
+  //     }
+
+  //     toast.success("All batches uploaded successfully");
+  //   } catch (err) {
+  //     console.error(err);
+  //     toast.error("Upload failed");
+  //   } finally {
+  //     event.target.value = "";
+  //   }
+  // };
+
+  const uploadFromMobileScan = async (subjectCode) => {
+    try {
+      toast.info("Moving scanned PDFs...");
+
+      const moveResponse = await axios.post(
+        `${process.env.REACT_APP_API_URL}/api/tasks/move-omr-pdfs/${subjectCode}`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!moveResponse.data.success) {
+        toast.error(moveResponse.data.message);
+        return;
+      }
+
+      toast.success("PDFs moved successfully.");
+
+      // Fetch PDFs from scannedFolder
+      // await fetchBackendPDFs(subjectCode);
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        err?.response?.data?.message || "Unable to move mobile scanned PDFs."
+      );
+    }
+  };
+
   const handleFileUpload = async (event) => {
     const files = Array.from(event.target.files);
 
@@ -277,9 +473,9 @@ const Booklets = () => {
 
     const subjectCode = currentBookletDetails?.folderName;
 
-    const BATCH_SIZE = 6;
+    const BATCH_SIZE = 509;
 
-    // 🔹 Split into batches
+    // Split files into batches
     const chunkArray = (array, size) => {
       const result = [];
 
@@ -293,9 +489,31 @@ const Booklets = () => {
     const batches = chunkArray(files, BATCH_SIZE);
 
     try {
+      /* =========================================
+       GET LIMIT + TEMPLATE ID (ONLY ONCE)
+    ========================================= */
+      const configResponse = await axios.get(
+        `${
+          process.env.REACT_APP_API_URL
+        }/api/tasks/subjectcode?subjectcode=${encodeURIComponent(subjectCode)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      console.log("CONFIG RESPONSE:", configResponse.data);
+
+      const limit = configResponse?.data?.numberOfPage;
+      const templateId = configResponse?.data?.templateId;
+
+      /* =========================================
+       PROCESS EACH BATCH
+    ========================================= */
       for (const batch of batches) {
         /* =========================================
-       ✅ NODE API
+         NODE API
       ========================================= */
         const nodeForm = new FormData();
 
@@ -317,84 +535,80 @@ const Booklets = () => {
         );
 
         /* =========================================
-       ✅ GET LIMIT + TEMPLATE ID
+         .NET API (SINGLE REQUEST)
       ========================================= */
-        const configResponse = await axios.get(
-          `${
-            process.env.REACT_APP_API_URL
-          }/api/tasks/subjectcode?subjectcode=${encodeURIComponent(
-            subjectCode
-          )}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
+        const dotnetFiles = batch.filter(
+          (file) =>
+            file.type === "application/pdf" ||
+            file.type === "application/zip" ||
+            file.type === "application/x-zip-compressed"
         );
 
-        console.log("CONFIG RESPONSE:", configResponse.data);
+        let dotnetRequest = Promise.resolve();
 
-        // Response:
-        // {
-        //   numberOfPage: 26,
-        //   templateId: 16352
-        // }
+        if (dotnetFiles.length > 0) {
+          const dotnetForm = new FormData();
 
-        const limit = configResponse?.data?.numberOfPage;
-        const templateId = configResponse?.data?.templateId;
-
-        /* =========================================
-       ✅ .NET API
-      ========================================= */
-        const dotnetRequests = batch
-          .filter(
-            (file) =>
-              file.type === "application/pdf" ||
-              file.type === "application/zip" ||
-              file.type === "application/x-zip-compressed"
-          )
-          .map(async (file) => {
-            try {
-              const form = new FormData();
-
-              // ⚠️ API expects "files"
-              form.append("files", file);
-
-              const response = await axios.post(
-                `${
-                  process.env.REACT_APP_BACKEND_URL
-                }api/OmrProcessing/Extr&QCMili?SubjectId=${encodeURIComponent(
-                  subjectCode
-                )}&limit=${limit}&templateId=${templateId}`,
-                form,
-                {
-                  headers: {
-                    accept: "*/*",
-                    "Content-Type": "multipart/form-data",
-                  },
-                }
-              );
-
-              console.log("DOTNET RESPONSE:", response.data);
-
-              return response.data;
-            } catch (error) {
-              console.error(
-                "DOTNET API ERROR:",
-                error?.response?.data || error
-              );
-            }
+          dotnetFiles.forEach((file) => {
+            dotnetForm.append("files", file);
           });
 
+          /* =========================================
+           DEBUG LOGS
+        ========================================= */
+          console.log("==================================");
+          console.log("DOTNET FILES TO SEND");
+          console.log("==================================");
+
+          console.log("Total Files:", dotnetFiles.length);
+
+          console.table(
+            dotnetFiles.map((file) => ({
+              Name: file.name,
+              SizeKB: (file.size / 1024).toFixed(2),
+              Type: file.type,
+            }))
+          );
+
+          console.log("==================================");
+          console.log("FORM DATA CONTENT");
+          console.log("==================================");
+
+          for (const [key, value] of dotnetForm.entries()) {
+            console.log(key, value.name);
+          }
+
+          const dotnetUrl = `${
+            process.env.REACT_APP_BACKEND_URL
+          }api/OmrProcessing/Extr&QCMili?SubjectId=${encodeURIComponent(
+            subjectCode
+          )}&limit=${limit}&templateId=${templateId}`;
+
+          console.log("DOTNET URL:", dotnetUrl);
+
+          dotnetRequest = axios.post(dotnetUrl, dotnetForm, {
+            headers: {
+              accept: "*/*",
+              "Content-Type": "multipart/form-data",
+            },
+          });
+        }
+
         /* =========================================
-       🚀 RUN BOTH APIs
+         RUN BOTH TOGETHER
       ========================================= */
-        await Promise.all([nodeRequest, ...dotnetRequests]);
+        const [nodeResponse, dotnetResponse] = await Promise.all([
+          nodeRequest,
+          dotnetRequest,
+        ]);
+
+        console.log("NODE RESPONSE:", nodeResponse?.data);
+        console.log("DOTNET RESPONSE:", dotnetResponse?.data);
       }
 
       toast.success("All batches uploaded successfully");
     } catch (err) {
-      console.error(err);
+      console.error("UPLOAD ERROR:", err);
       toast.error("Upload failed");
     } finally {
       event.target.value = "";
@@ -552,24 +766,61 @@ const Booklets = () => {
       renderHeader: () => <TwoLineHeader title="Upload" />,
       renderCell: (params) => (
         <>
-          <Tooltip title="Upload the zip file" arrow placement="top">
+          <Tooltip title="Upload">
             <div
               className="flex cursor-pointer justify-center rounded px-3 py-2"
-              onClick={() => {
-                setCurrentBookletDetails(params.row);
-                fileInputRef.current.click();
-              }}
+              onClick={(e) => openMenu(e, params.row)}
             >
               <FaCloudUploadAlt className="size-7 text-yellow-600" />
             </div>
           </Tooltip>
 
+          <Menu
+            anchorEl={anchorEl}
+            open={
+              Boolean(anchorEl) && currentBookletDetails?._id === params.row._id
+            }
+            onClose={closeMenu}
+          >
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                fileInputRef.current.click();
+              }}
+            >
+              Upload from System
+            </MenuItem>
+
+            <MenuItem
+              onClick={() => {
+                closeMenu();
+                console.log(currentBookletDetails.folderName);
+                fetchBackendPDFs(params.row.folderName);
+              }}
+            >
+              Upload from Backend
+            </MenuItem>
+            <MenuItem
+              onClick={async () => {
+                closeMenu();
+
+                const subjectCode = currentBookletDetails?.folderName;
+
+                console.log("Selected Subject:", subjectCode);
+
+                await uploadFromMobileScan(subjectCode);
+              }}
+            >
+              Upload from Mobile Scan
+            </MenuItem>
+          </Menu>
+
           <input
-            type="file"
             ref={fileInputRef}
-            accept=".pdf,.zip"
+            type="file"
             multiple
-            className="hidden"
+            accept=".pdf,.zip"
+            hidden
             onChange={handleFileUpload}
           />
         </>

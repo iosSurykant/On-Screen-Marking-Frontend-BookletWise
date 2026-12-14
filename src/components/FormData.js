@@ -19,7 +19,7 @@ const FormData = forwardRef(
       // setRadius,
       Radius,
     },
-    ref,
+    ref
   ) => {
     const [customInput, setCustomInput] = useState("");
     console.log(currentBoxData);
@@ -105,7 +105,7 @@ const FormData = forwardRef(
 
         if (!parsed) {
           toast.error(
-            "Invalid question field name. Use format q1-q10 or Q1-Q10.",
+            "Invalid question field name. Use format q1-q10 or Q1-Q10."
           );
           return;
         }
@@ -145,8 +145,8 @@ const FormData = forwardRef(
                 ...currentBoxData,
                 fieldName: currentBoxData.fieldName?.trim(),
               }
-            : box,
-        ),
+            : box
+        )
       );
 
       setActiveBox(null);
@@ -185,9 +185,9 @@ const FormData = forwardRef(
     return (
       <Form
         onSubmit={onSubmitHandler}
-        className="p--2 bg-white rounded shadow-sm "
+        className="p--2 rounded bg-white shadow-sm "
       >
-        <h2 className="text-center mb-1">Box Settings</h2>
+        <h2 className="mb-1 text-center">Box Settings</h2>
 
         {currentBoxData?.fieldType !== "barcode" && (
           <Row>
@@ -254,7 +254,7 @@ const FormData = forwardRef(
 
             .shake {
               border: 2px solid red !important;
-               box-shadow: 0 0 5px red !important; 
+              box-shadow: 0 0 5px red !important;
               animation: shake 0.3s ease;
             }
           `}
@@ -290,7 +290,7 @@ const FormData = forwardRef(
                   }))
                 }
               >
-                <option value="">Select direction</option>
+                <option value="">Select Feild Type</option>
                 <option value="formfield">Form Field</option>
                 <option value="questionfield">Question Field</option>
                 <option value="barcode">Barcode</option>
@@ -540,7 +540,8 @@ const FormData = forwardRef(
           <Col md={6}>
             <Form.Group controlId="intensity">
               <Form.Label>
-                Intensity: <strong>{currentBoxData?.bubbleIntensity ?? 14.5}</strong>
+                Intensity:{" "}
+                <strong>{currentBoxData?.bubbleIntensity ?? 14.5}</strong>
               </Form.Label>
               <Form.Control
                 className="bubble-range"
@@ -580,8 +581,8 @@ const FormData = forwardRef(
                     setCurrentBoxData((p) => ({ ...p, radius: val }));
                     setBoxes((prev) =>
                       prev.map((b, i) =>
-                        i === activeBox ? { ...b, radius: val } : b,
-                      ),
+                        i === activeBox ? { ...b, radius: val } : b
+                      )
                     );
                   }}
                 />
@@ -616,10 +617,10 @@ const FormData = forwardRef(
                   setCurrentBoxData((p) => ({ ...p, best_bubble: newValue }));
                   setBoxes((prev) =>
                     prev.map((b, i) =>
-                      i === activeBox ? { ...b, best_bubble: newValue } : b,
-                    ),
+                      i === activeBox ? { ...b, best_bubble: newValue } : b
+                    )
                   );
-                  console.log(currentBoxData?.best_bubble)
+                  console.log(currentBoxData?.best_bubble);
                 }}
                 style={{
                   cursor: "pointer",
@@ -642,7 +643,7 @@ const FormData = forwardRef(
                 </span>
 
                 <div
-                  className="bg-white rounded-circle shadow-sm"
+                  className="rounded-circle bg-white shadow-sm"
                   style={{
                     width: "28px",
                     height: "26px",
@@ -684,8 +685,8 @@ const FormData = forwardRef(
 
                   setBoxes((prev) =>
                     prev.map((b, i) =>
-                      i === activeBox ? { ...b, merge: newValue } : b,
-                    ),
+                      i === activeBox ? { ...b, merge: newValue } : b
+                    )
                   );
                 }}
                 style={{
@@ -702,7 +703,7 @@ const FormData = forwardRef(
                 </span>
 
                 <div
-                  className="bg-white rounded-circle shadow-sm"
+                  className="rounded-circle bg-white shadow-sm"
                   style={{
                     width: "28px",
                     height: "26px",
@@ -722,7 +723,7 @@ const FormData = forwardRef(
           </Col>
         </Row>
 
-        <div className="text-right mt-1">
+        <div className="mt-1 text-right">
           <Button
             style={{ display: isNewBox ? "none" : "" }}
             ref={ref}
@@ -734,7 +735,7 @@ const FormData = forwardRef(
         </div>
       </Form>
     );
-  },
+  }
 );
 
 export default FormData;

@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import axios from "axios";
+import { resolveAndGetTaskById } from "../Helper/Evaluator/EvalRoute";
 import { IoIosArrowDown } from "react-icons/io";
 import { FiZoomIn, FiZoomOut } from "react-icons/fi";
 import { BiCommentAdd } from "react-icons/bi";
+import { toast } from "react-toastify";
 import Tooltip from "@mui/material/Tooltip";
 import { LuPencilLine } from "react-icons/lu";
 import { GrUndo, GrRedo } from "react-icons/gr";
@@ -10,6 +13,12 @@ import { FiSearch } from "react-icons/fi";
 import { SketchPicker } from "react-color";
 import { FiMaximize, FiMinimize } from "react-icons/fi";
 import Slider from "@mui/material/Slider";
+
+const AI_URL = "https://cp600m4v-8000.inc1.devtunnels.ms/ai";
+const AI_STATUS_URL =
+  "https://cp600m4v-8001.inc1.devtunnels.ms/ai/bookletAiStatus";
+const POLL_INTERVAL_MS = 10000;
+
 const Tools = ({
   scalePercent,
   handleZoomMenu,
@@ -35,6 +44,8 @@ const Tools = ({
   setcomments,
   lensSize,
   setLensSize,
+  taskId,
+  setAiResult,
 }) => {
   const [pencilIconModal, setShowPencilIconModal] = useState(false);
   const [color, setColor] = useState("#fff");
@@ -43,12 +54,152 @@ const Tools = ({
   const [tempColor, setTempColor] = useState("#ff0000");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tempStroke, setTempStroke] = useState(10);
-  const [tempOpacity, setTempOpacity] = useState(1);
-
   const [showAI, setShowAI] = useState(false);
+  const [selectedQuestion, setSelectedQuestion] = useState("");
+  const [tempOpacity, setTempOpacity] = useState(1);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [aiPhase, setAiPhase] = useState("idle");
+  const aiPayloadRef = useRef(null);
+  const pollIntervalRef = useRef(null);
+
   const handleChangeComplete = (newColor) => {
     setTempColor(newColor.hex);
     setColor(newColor.hex); // just for preview in picker
+  };
+
+  const stopPolling = () => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+  };
+
+  // Reset the AI flow whenever the task changes, and always clean up on unmount
+  useEffect(() => {
+    stopPolling();
+    setAiPhase("idle");
+    aiPayloadRef.current = null;
+    return () => stopPolling();
+  }, [taskId]);
+
+  const getAuthHeaders = () => ({
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+  });
+
+  const callGradingApi = async (questionsList) => {
+    const response = await axios.post(
+      `${AI_URL}/grading`,
+      { ...aiPayloadRef.current, questions_list: questionsList },
+      { headers: getAuthHeaders() }
+    );
+    return response.data;
+  };
+
+  const checkAIStatusApi = async () => {
+    const response = await axios.post(
+      AI_STATUS_URL,
+      { answer_booklet_id: aiPayloadRef.current?.answer_booklet_id },
+      { headers: getAuthHeaders() }
+    );
+    return response.data;
+  };
+
+  // Status endpoint returns { ai_processing_status: "Completed" | "Processing" | "Failed" ... }
+  const isJobComplete = (data) =>
+    (data?.ai_processing_status || "").toLowerCase() === "completed";
+  const isJobFailed = (data) =>
+    ["failed", "error"].includes(
+      (data?.ai_processing_status || "").toLowerCase()
+    );
+
+  // Called every 10s while the job is running. This endpoint only reports status,
+  // not the actual grading result - so it just unlocks the UI, nothing more.
+  const pollAIStatus = async () => {
+    try {
+      const data = await checkAIStatusApi();
+
+      if (isJobComplete(data)) {
+        stopPolling();
+        setAiPhase("completed");
+        toast.success(
+          "AI processing completed — you can now evaluate specific questions"
+        );
+      } else if (isJobFailed(data)) {
+        stopPolling();
+        setAiPhase("idle");
+        toast.error("AI Evaluation Failed");
+      }
+      // otherwise still processing - keep the interval running
+    } catch (error) {
+      // A single failed poll shouldn't kill the flow - just log and try again in 10s
+      console.error("AI poll error:", error);
+    }
+  };
+
+  const startPolling = () => {
+    if (!pollIntervalRef.current) {
+      pollIntervalRef.current = setInterval(pollAIStatus, POLL_INTERVAL_MS);
+    }
+  };
+
+  // First run: kicks off the (slow) job against the whole answer booklet, then
+  // switches straight to polling the status endpoint until it's done.
+  const startAIProcess = async () => {
+    try {
+      setAiPhase("starting");
+      const taskData = await resolveAndGetTaskById(taskId);
+
+      aiPayloadRef.current = {
+        question_answer_document_id: taskData.courseSchemaRelation._id,
+        answer_booklet_id: taskData.answerPdfDetails._id,
+        questions_list: [],
+      };
+
+      await callGradingApi([]);
+      setAiPhase("polling");
+      startPolling();
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to start AI Evaluation");
+      setAiPhase("idle");
+    }
+  };
+
+  // Subsequent runs once the first pass is complete - targets specific questions
+  // and returns the actual grading result.
+  const handleAIEvaluation = async () => {
+    if (!aiPayloadRef.current?.answer_booklet_id) {
+      // Guards against a stale "completed" phase with no underlying job reference
+      toast.error(
+        "AI process not started for this task. Please start it again."
+      );
+      setAiPhase("idle");
+      return;
+    }
+
+    const questionsList = selectedQuestion
+      .split(",")
+      .map((q) => q.trim())
+      .filter(Boolean);
+
+    if (questionsList.length === 0) {
+      toast.error("Enter at least one question number (e.g. 1.B or 1.B,2,3.A)");
+      return;
+    }
+
+    try {
+      setAiPhase("starting");
+      const data = await callGradingApi(questionsList);
+      setAiResult(data);
+      setAiPhase("completed");
+      setSelectedQuestion(""); // clear so the next reopen starts fresh
+      toast.success("AI Evaluation Completed");
+    } catch (error) {
+      console.error(error);
+      toast.error("AI Evaluation Failed");
+      setAiPhase("completed"); // fall back so they can retry without restarting the whole flow
+    }
   };
 
   const toggleFullscreen = async () => {
@@ -82,18 +233,54 @@ const Tools = ({
     setStrokeValue(newValue); // just for label display
   };
 
-  const aiEvaluatorHandler = () => {
-    setShowAI(!showAI);
+  const isAiBusy = aiPhase === "starting" || aiPhase === "polling";
+
+  const openAIModal = async () => {
+    setShowAI(true);
+    setCheckingStatus(true);
+
+    try {
+      const taskData = await resolveAndGetTaskById(taskId);
+
+      aiPayloadRef.current = {
+        question_answer_document_id: taskData.courseSchemaRelation._id,
+        answer_booklet_id: taskData.answerPdfDetails._id,
+        questions_list: [],
+      };
+
+      const response = await axios.post(
+        AI_STATUS_URL,
+        {
+          answer_booklet_id: taskData.answerPdfDetails._id,
+        },
+        {
+          headers: getAuthHeaders(),
+        }
+      );
+
+      const status = response.data?.ai_processing_status?.toLowerCase();
+
+      if (status === "completed") {
+        setAiPhase("completed");
+      } else if (["processing", "pending", "running"].includes(status)) {
+        setAiPhase("polling");
+        startPolling();
+      } else {
+        setAiPhase("idle");
+      }
+    } catch (error) {
+      console.log(error);
+      setAiPhase("idle");
+    } finally {
+      setCheckingStatus(false);
+    }
   };
+
   return (
     <div className="flex h-full justify-center  bg-white p-2">
       {/* Zoom Menu */}
       <aside className="me-2 flex items-center">
         <div className="flex items-center gap-2 bg-white px-2 py-1">
-          {/* Zoom Dropdown */}
-
-          {/* Divider */}
-
           {/* Zoom Out */}
           <Tooltip title="Zoom Out" arrow>
             <button
@@ -145,7 +332,7 @@ const Tools = ({
         </button>
       </Tooltip>
 
-      <Tooltip title="otate Right" arrow>
+      <Tooltip title="Rotate Right" arrow>
         <button
           className="mb-2 me-2 mt-2 rounded-md bg-white px-2.5 py-2.5 text-[19px]"
           onClick={() => setRotation((r) => (r - 90 + 360) % 360)}
@@ -165,11 +352,9 @@ const Tools = ({
             }`}
             onClick={() => {
               if (toolMode === "draw" && isDrawing) {
-                // ✅ Toggle OFF
                 setIsDrawing(false);
                 setToolMode(null);
               } else {
-                // ✅ Toggle ON
                 setIsDrawing(true);
                 setToolMode("draw");
               }
@@ -210,14 +395,12 @@ const Tools = ({
         </Tooltip>
         {pencilIconModal && (
           <div className="absolute z-10 mt-9 grid w-[240px] border-spacing-1 grid-cols-1 gap-2 border bg-gray-50 p-2 shadow-md sm:grid-cols-2 md:grid-cols-3">
-            {/* <div className="z-12"> */}
             <SketchPicker
               color={color}
               disableAlpha
               onChangeComplete={handleChangeComplete}
             />
 
-            {/* Stroke Slider */}
             <div className="col-span-6 mt-4">
               <label className="block text-sm font-medium text-gray-700">
                 Stroke
@@ -234,7 +417,6 @@ const Tools = ({
               </div>
             </div>
 
-            {/* Opacity Slider */}
             <div className="col-span-6 mt-2">
               <label className="block text-sm font-medium text-gray-700">
                 Opacity
@@ -248,9 +430,7 @@ const Tools = ({
               />
               <div className="text-right text-sm text-gray-600">54%</div>
             </div>
-            {/* </div> */}
 
-            {/* SAVE BUTTON */}
             <div className="col-span-6 mt-3">
               <button
                 className="w-full rounded bg-blue-500 px-3 py-2 text-white hover:bg-blue-600"
@@ -319,13 +499,6 @@ const Tools = ({
           </div>
         )}
       </div>
-      {/* Undo and Redo Buttons */}
-      {/* <button className="mb-2 me-2 rounded-md bg-white px-2.5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none">
-        <GrUndo />
-      </button>
-      <button className="mb-2 me-2 rounded-md bg-white px-2.5 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-100 focus:outline-none">
-        <GrRedo />
-      </button> */}
       <div className="mx-2 mt-3.5 h-6 w-px bg-gray-300" />
       <Tooltip title="Zoom Particular Place" arrow>
         <button
@@ -369,38 +542,89 @@ const Tools = ({
       {/* AI Button */}
       <div className="mx-2 mt-3.5 h-6 w-px bg-gray-300" />
 
-      <Tooltip title="AI Evaluator" arrow>
+      {/* <Tooltip title="AI Evaluator" arrow>
         <button
-          onClick={aiEvaluatorHandler}
-          className={`mb-2 me-2 mt-2 rounded-md px-4 py-2 text-[16px] font-semibold text-white transition-all duration-200 ${
-            showAI ? "bg-blue-700 shadow-lg" : "bg-blue-500 hover:bg-blue-600"
-          }`}
+          onClick={openAIModal}
+          className="flex items-center gap-2 rounded bg-blue-500 px-3 py-2 text-white disabled:opacity-70"
         >
+          {isAiBusy && (
+            <span className="border-t-transparent h-4 w-4 animate-spin rounded-full border-2 border-white" />
+          )}
           AI
         </button>
-      </Tooltip>
+      </Tooltip> */}
+{/* 
+      {showAI && (
+        <div className="bg-black/50 fixed inset-0 z-50 flex items-center justify-center">
+          <div className="w-[400px] rounded-lg bg-white p-5 shadow-lg">
+            <h3 className="mb-4 text-lg font-semibold">AI Evaluation</h3>
 
-      {/* <button
-        style={{ opacity: showAI ? "0.5" : 1 }}
-        class="border-transparent group relative flex aspect-square h-[var(--sz-btn)] w-[var(--sz-btn)] cursor-pointer items-center justify-center rounded-xl border border-solid bg-blue-200 bg-[linear-gradient(45deg,#3b82f6,#2563eb)] outline-0 transition-transform duration-200 [--gen-sz:calc(var(--space)*1.5)] [--space:calc(var(--sz-btn)/6)] [--sz-btn:40px] [--sz-text:calc(var(--sz-btn)-var(--gen-sz))] [box-shadow:#3c40434d_0_1px_2px_0,#3c404326_0_2px_6px_2px,#0000004d_0_30px_60px_-30px,#34343459_0_-2px_6px_0_inset] active:scale-[0.95]"
-        onClick={aiEvaluatorHandler}
-      >
-        <svg
-          class="absolute left-[calc(var(--sz-text)/7)] top-[calc(var(--sz-text)/7)] z-10 h-[var(--gen-sz)] w-[var(--gen-sz)] animate-pulse overflow-visible text-[#93c5fd] transition-all duration-300 group-hover:left-[calc(var(--sz-text)/4)] group-hover:top-[calc(calc(var(--gen-sz))/2)] group-hover:h-[var(--sz-text)] group-hover:w-[var(--sz-text)] group-hover:text-white"
-          stroke="none"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-        >
-          <path
-            fill-rule="evenodd"
-            clip-rule="evenodd"
-            d="M9 4.5a.75.75 0 01.721.544l.813 2.846a3.75 3.75 0 002.576 2.576l2.846.813a.75.75 0 010 1.442l-2.846.813a3.75 3.75 0 00-2.576 2.576l-.813 2.846a.75.75 0 01-1.442 0l-.813-2.846a3.75 3.75 0 00-2.576-2.576l-2.846-.813a.75.75 0 010-1.442l2.846-.813A3.75 3.75 0 007.466 7.89l.813-2.846A.75.75 0 019 4.5zM18 1.5a.75.75 0 01.728.568l.258 1.036c.236.94.97 1.674 1.91 1.91l1.036.258a.75.75 0 010 1.456l-1.036.258c-.94.236-1.674.97-1.91 1.91l-.258 1.036a.75.75 0 01-1.456 0l-.258-1.036a2.625 2.625 0 00-1.91-1.91l-1.036-.258a.75.75 0 010-1.456l1.036-.258a2.625 2.625 0 001.91-1.91l.258-1.036A.75.75 0 0118 1.5zM16.5 15a.75.75 0 01.712.513l.394 1.183c.15.447.5.799.948.948l1.183.395a.75.75 0 010 1.422l-1.183.395c-.447.15-.799.5-.948.948l-.395 1.183a.75.75 0 01-1.422 0l-.395-1.183a1.5 1.5 0 00-.948-.948l-1.183-.395a.75.75 0 010-1.422l1.183-.395c.447-.15.799-.5.948-.948l.395-1.183A.75.75 0 0116.5 15z"
-          ></path>
-        </svg>
-        <span class="font-extrabold leading-none text-white transition-all duration-200 [font-size:var(--sz-text)] group-hover:opacity-0">
-          AI
-        </span>
-      </button> */}
+            {checkingStatus ? (
+              <div className="flex flex-col items-center gap-2 py-6">
+                <span className="border-t-transparent h-8 w-8 animate-spin rounded-full border-4 border-blue-500" />
+                <p className="text-sm text-gray-600">Checking AI Status...</p>
+              </div>
+            ) : (
+              <>
+                {aiPhase === "idle" && (
+                  <div className="text-center">
+                    <p className="mb-4 text-sm text-gray-600">
+                      AI evaluation has not been started for this booklet.
+                    </p>
+
+                    <button
+                      onClick={startAIProcess}
+                      className="rounded bg-blue-600 px-4 py-2 text-white"
+                    >
+                      Start AI Process
+                    </button>
+                  </div>
+                )}
+
+                {isAiBusy && (
+                  <div className="mb-2 flex flex-col items-center gap-2 py-4">
+                    <span className="border-t-transparent h-8 w-8 animate-spin rounded-full border-4 border-blue-500" />
+
+                    <p className="text-sm text-gray-600">
+                      AI is already processing this booklet...
+                    </p>
+                  </div>
+                )}
+
+                {aiPhase === "completed" && (
+                  <>
+                    <input
+                      type="text"
+                      placeholder="Enter Question No (e.g. 1.B or 1.B,2,3.A)"
+                      value={selectedQuestion}
+                      onChange={(e) => setSelectedQuestion(e.target.value)}
+                      className="w-full rounded border p-2"
+                    />
+                  </>
+                )}
+
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    onClick={() => setShowAI(false)}
+                    className="rounded bg-gray-300 px-4 py-2"
+                  >
+                    Close
+                  </button>
+
+                  {aiPhase === "completed" && (
+                    <button
+                      onClick={handleAIEvaluation}
+                      className="rounded bg-blue-600 px-4 py-2 text-white"
+                    >
+                      Evaluate
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )} */}
     </div>
   );
 };

@@ -11,7 +11,7 @@ const CardClasses = ({
 
   return (
     <div>
-      <article className="ml-2 mr-2 mt-3 md:mt-6 cursor-pointer overflow-hidden rounded-lg shadow transition duration-300 ease-in-out hover:-translate-y-1 hover:scale-100 hover:shadow-lg dark:border-blue-300 dark:bg-navy-700 dark:shadow-gray-800 dark:hover:border md:mr-4 lg:mr-4 xl:mr-4 2xl:mr-2">
+      <article className="ml-2 mr-2 mt-3 cursor-pointer overflow-hidden rounded-lg shadow transition duration-300 ease-in-out hover:-translate-y-1 hover:scale-100 hover:shadow-lg dark:border-blue-300 dark:bg-navy-700 dark:shadow-gray-800 dark:hover:border md:mr-4 md:mt-6 lg:mr-4 xl:mr-4 2xl:mr-2">
         <div className="bg-white p-4 dark:bg-navy-700 dark:shadow-gray-800">
           <div>
             <h3 className="mt-0.5 text-lg font-bold text-gray-900 dark:text-white">

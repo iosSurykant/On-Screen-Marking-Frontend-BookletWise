@@ -53,6 +53,7 @@ const ReviewerQuestion = (props) => {
   const taskDetails = evaluatorState.currentTaskDetails;
   const [userData, setuserData] = useState([]);
   const currentBookletIndex = evaluatorState.currentBookletIndex;
+  const [evaluatorMarksData, setEvaluatorMarksData] = useState([]);
   const currentQuestion = evaluatorState.currentQuestion;
   const currentAnswerPdfImageId = evaluatorState.currentAnswerPdfImageId;
   const currentBookletId = evaluatorState.currentBookletId;
@@ -122,7 +123,29 @@ const ReviewerQuestion = (props) => {
     }
   };
 
-  const handleSubmitConfirm = () => {
+  const getEvaluatorMarks = async () => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const response = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/tasks/booklet/evaluator-marks/${props.answerPdfDetailsId._id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (response.data.success) {
+        setEvaluatorMarksData(response.data.marks || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch evaluator marks", error);
+      toast.error("Failed to load evaluator marks");
+    }
+  };
+
+  const handleSubmitConfirm = async () => {
     if (!socket) return;
 
     const taskId = props.id;
@@ -134,6 +157,8 @@ const ReviewerQuestion = (props) => {
       answerPdfId,
       userId: currentTaskDetails?.userId,
     });
+
+    await getEvaluatorMarks();
 
     props.setsubmitModel(true);
   };
@@ -241,7 +266,7 @@ const ReviewerQuestion = (props) => {
 
       // ✅ preserve selected question
       const currentQuestionObj = sorted.find(
-        (q) => parseFloat(q.questionsName) === evaluatorState.currentQuestion
+        (q) => q.questionsName === evaluatorState.currentQuestion
       );
 
       if (currentQuestionObj) {
@@ -328,16 +353,21 @@ const ReviewerQuestion = (props) => {
   const handleListClick = async (item, mark, index) => {
     const { _id, answerPdfId, allottedMarks, maxMarks } = item;
 
-    if (allottedMarks + mark > maxMarks) {
-      alert("You have exceeded the maximum marks for this question");
+    const remainingMarks = maxMarks - allottedMarks;
+
+    if (mark > remainingMarks) {
+      alert("You cannot assign more than remaining marks");
       return;
     }
-    const totalAllocatedMarks = allottedMarks + mark;
+
+    const safeMark = Math.min(mark, remainingMarks);
+
+    const totalAllocatedMarks = allottedMarks + safeMark;
     try {
       const body = {
         questionDefinitionId: _id,
         answerPdfId: answerPdfId,
-        allottedMarks: +mark,
+        allottedMarks: safeMark,
         totalAllocatedMarks: totalAllocatedMarks,
         timerStamps: new Date().toLocaleString(),
       };
@@ -345,7 +375,7 @@ const ReviewerQuestion = (props) => {
       dispatch(setCurrentMarkDetails(body));
       dispatch(setCurrentIcon("/check3.png"));
       dispatch(setIsDraggingIcon(true));
-      dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+      dispatch(setCurrentQuestion(item.questionsName));
       // const response = await postMarkById(body);
       setMarked((prev) => !prev);
       setRotationStates({
@@ -359,9 +389,11 @@ const ReviewerQuestion = (props) => {
     const isRotated = rotationStates[index] === 45;
     const allotedMarks = item.allottedMarks;
     // console.log(item)
+    const remainingMarks = item.maxMarks - (item.allottedMarks || 0);
+
     const marks = generateNumbers(
       item.minMarks,
-      item.maxMarks,
+      remainingMarks,
       item.marksDifference
     );
     const background =
@@ -393,7 +425,7 @@ const ReviewerQuestion = (props) => {
         dispatch(setCurrentMarkDetails(body));
         dispatch(setCurrentIcon("/close.png"));
         dispatch(setIsDraggingIcon(true));
-        dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+        dispatch(setCurrentQuestion(item.questionsName));
 
         setMarked((prev) => !prev);
         setRotationStates({
@@ -424,7 +456,7 @@ const ReviewerQuestion = (props) => {
 
           dispatch(setCurrentQuestionDefinitionId(allQuestions[index]._id));
 
-          dispatch(setCurrentQuestion(parseFloat(item.questionsName)));
+          dispatch(setCurrentQuestion(item.questionsName));
 
           dispatch(
             setCurrentSubQuestionParentId(allQuestions[index].parentQuestionId)
@@ -622,9 +654,6 @@ const ReviewerQuestion = (props) => {
       });
 
       console.log("✅ STEP 8: REDUX UPDATED");
-
-      // ❌ REMOVE THIS (THIS IS BREAKING EVERYTHING)
-      // window.location.reload();
 
       toast.success("Moved to next booklet");
 
@@ -1235,34 +1264,41 @@ text-white focus:outline-none`}
                 <thead>
                   <tr className="bg-gray-100 text-left">
                     <th className="border px-3 py-2">Question No</th>
-                    <th className="border px-3 py-2 text-center">Marks</th>
+
+                    <th className="border px-3 py-2 text-center">
+                      Evaluator Marks
+                    </th>
+
+                    <th className="border px-3 py-2 text-center">
+                      Reviewer Marks
+                    </th>
+
                     <th className="border px-3 py-2 text-center">Page No</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   {sortedMarksData.map((item) => {
-                    const pageData = props.confirmationData?.marks?.find(
+                    const evaluatorData = evaluatorMarksData.find(
                       (m) => m.questionDefinitionId === item._id
                     );
 
+                    const evaluatorMark = evaluatorData?.allottedMarks ?? 0;
+
+                    // Current reviewer mark
+                    const reviewerMark = item.allottedMarks ?? 0;
+
                     return (
                       <tr key={item._id} className="hover:bg-gray-50">
-                        {/* Question Number */}
+                        {/* Question */}
                         <td className="border px-3 py-2 font-medium text-gray-800">
                           Q{item.questionsName}
                         </td>
 
-                        {/* Marks */}
+                        {/* Evaluator Marks */}
                         <td className="border px-3 py-2 text-center">
-                          <span
-                            className={`font-semibold ${
-                              item.allottedMarks > 0
-                                ? "text-green-700"
-                                : "text-red-600"
-                            }`}
-                          >
-                            {item.allottedMarks}
+                          <span className="font-semibold text-blue-600">
+                            {evaluatorMark}
                           </span>
                           <span className="text-gray-500">
                             {" "}
@@ -1270,10 +1306,29 @@ text-white focus:outline-none`}
                           </span>
                         </td>
 
-                        {/* Page Number */}
+                        {/* Reviewer Marks */}
+                        <td className="border px-3 py-2 text-center">
+                          <span
+                            className={`font-semibold ${
+                              reviewerMark > evaluatorMark
+                                ? "text-green-600"
+                                : reviewerMark < evaluatorMark
+                                ? "text-red-600"
+                                : "text-gray-700"
+                            }`}
+                          >
+                            {reviewerMark}
+                          </span>
+                          <span className="text-gray-500">
+                            {" "}
+                            / {item.maxMarks}
+                          </span>
+                        </td>
+
+                        {/* Page */}
                         <td className="border px-3 py-2 text-center text-gray-700">
-                          {(pageData?.page ?? null) !== null
-                            ? Number(pageData.page) - 1
+                          {evaluatorData?.page
+                            ? Number(evaluatorData.page) - 1
                             : "-"}
                         </td>
                       </tr>

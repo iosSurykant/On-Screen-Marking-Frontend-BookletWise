@@ -28,6 +28,7 @@ const SchemaEditModal = ({
     PageofSupplement: "",
     numberOfSupplement: "",
     templateId: "",
+    questionNumberType: "",
     schemaType: "",
   });
   const [selectedHiddenPage, setSelectedHiddenPage] = useState("");
@@ -54,6 +55,7 @@ const SchemaEditModal = ({
         numberOfPage: selectedSchema.numberOfPage || "",
         hiddenPage:
           selectedSchema.hiddenPage.map((item) => parseInt(item) - 1) || [],
+        questionNumberType: selectedSchema.questionNumberType || "",
       });
     }
   }, [selectedSchema]);
@@ -132,7 +134,7 @@ const SchemaEditModal = ({
       !formData?.PageofSupplement === 0 ||
       !formData?.templateId === 0 ||
       !formData.numberOfPage ||
-      !formData.perPage ||
+      !formData?.questionNumberType || // NEW
       !formData.schemaType ||
       formData?.hiddenPage?.length === 0
     ) {
@@ -427,7 +429,7 @@ const SchemaEditModal = ({
                   />
                 </motion.div>
               </div>
-              {/* <div className="flex flex-col justify-between sm:flex-row">
+              <div className="flex flex-col justify-between sm:flex-row">
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -469,7 +471,7 @@ const SchemaEditModal = ({
                     className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
                   />
                 </motion.div>
-              </div> */}
+              </div>
               {/* Number of pages in Booklets and Hidden Pages */}
               <div className="flex flex-col justify-between sm:flex-row">
                 {/* No. of pages input */}
@@ -601,9 +603,9 @@ const SchemaEditModal = ({
                       templateId: value ? Number(value) : "",
                     }));
                   }}
-                  className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                  className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-1 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
                 >
-                  <option value="">-- Select Template --</option>
+                  <option value="">Select Template</option>
 
                   {templates.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -631,11 +633,36 @@ const SchemaEditModal = ({
                   name="schemaType"
                   value={formData.schemaType}
                   onChange={handleInputChange}
-                  className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none focus:border-blue-400"
+                  className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-1 py-2 outline-none focus:border-blue-400"
                 >
-                  <option value="">-- Schema Type --</option>
+                  <option value="">Schema Type</option>
                   <option value="question_wise">Question Wise</option>
                   <option value="booklet_wise">Booklet Wise</option>
+                </select>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6 }}
+              >
+                <label
+                  className="text-slate-700 mb-2 block text-sm font-medium"
+                  htmlFor="questionNumberType"
+                >
+                  Question Number Type:
+                </label>
+
+                <select
+                  id="questionNumberType"
+                  name="questionNumberType"
+                  value={formData.questionNumberType}
+                  onChange={handleInputChange}
+                  className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-1 py-2 outline-none focus:border-blue-400"
+                >
+                  <option value="">Select Type</option>
+                  <option value="numeric">Numeric</option>
+                  <option value="alphabetical">Alphabetical</option>
                 </select>
               </motion.div>
             </div>

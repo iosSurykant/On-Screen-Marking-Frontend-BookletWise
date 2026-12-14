@@ -1,9 +1,7 @@
 import axios from "axios";
 import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
-import { GiCrossMark } from "react-icons/gi";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllSchemas } from "./schemaApi";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Loader2, X } from "lucide-react";
@@ -21,8 +19,8 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
     totalQuestions: "",
     maxMarks: "",
     minMarks: "",
+    graceMarks: "", // NEW
     compulsoryQuestions: "",
-    // evaluationTime: "",
     isActive: true,
     status: false,
     numberOfPage: "",
@@ -32,8 +30,9 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
     perPage: "",
     PageofSupplement: "",
     numberOfSupplement: "",
-    templateId: "",
+    templateId: 22378,
     schemaType: "",
+    questionNumberType: "",
   });
 
   const token = localStorage.getItem("token");
@@ -56,11 +55,13 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
         ...prev,
         [name]: numericValue,
       }));
+
       return;
     }
 
     if (name === "hiddenPage") {
       if (formData?.hiddenPage?.includes(parseInt(value) - 1)) return;
+
       setFormData((prevData) => ({
         ...prevData,
         [name]: [...prevData.hiddenPage, parseInt(value) - 1],
@@ -80,7 +81,6 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
     }));
   };
 
-  // ✅ 1. Mutation for creating schema
   const createSchemaMutation = useMutation({
     mutationFn: async (data) => {
       const response = await axios.post(
@@ -92,6 +92,7 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
           },
         }
       );
+
       return response.data;
     },
 
@@ -104,7 +105,6 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
 
       setCreateShowModal(false);
 
-      // ✅ NAVIGATE TO CREATE STRUCTURE PAGE
       navigate(`/admin/schema/create/structure/${createdSchemaId}`);
     },
 
@@ -133,20 +133,17 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // 🔍 Validation (same as before)
     if (
       !formData.name ||
       !formData.maxMarks ||
       !formData.minMarks ||
+      formData.graceMarks === "" || // NEW
       !formData.totalQuestions ||
-      !formData.compulsoryQuestions === 0 ||
-      // !formData.evaluationTime ||
+      !formData.compulsoryQuestions ||
       !formData.numberOfPage ||
       formData?.hiddenPage?.length === 0 ||
       !formData?.minTime ||
-      // !formData?.numberOfSupplement === 0 ||
-      // !formData?.PageofSupplement === 0 ||
-      !formData?.perPage ||
+      !formData?.questionNumberType ||
       !formData?.schemaType ||
       !formData?.maxTime
     ) {
@@ -156,6 +153,12 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
 
     if (Number(formData?.maxMarks) <= 0) {
       toast.error("Max Marks must be greater than zero.");
+      return;
+    }
+
+    // NEW: Grace Marks validation
+    if (Number(formData?.graceMarks) < 0) {
+      toast.error("Grace Marks cannot be negative.");
       return;
     }
 
@@ -179,10 +182,6 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
       return;
     }
 
-    // if (Number(formData?.evaluationTime) <= 0) {
-    //   toast.error("Evaluation Time must be positive.");
-    //   return;
-    // }
     if (Number(formData?.minTime) <= 0) {
       toast.error("Min Time must be positive.");
       return;
@@ -204,12 +203,16 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
       return;
     }
 
+    if (formData?.perPage !== "" && Number(formData?.perPage) <= 0) {
+      toast.error("Page Time must be positive.");
+      return;
+    }
+
     if (Number(formData?.maxTime) <= 0) {
       toast.error("Max Time must be positive.");
       return;
     }
 
-    // ✅ 3. Trigger mutation
     createSchemaMutation.mutate(formData);
   };
 
@@ -218,204 +221,274 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
   return (
     <AnimatePresence>
       <div
-        className={`fixed inset-0 z-50 flex items-start justify-center border-gray-800 backdrop-blur-sm sm:items-center ${
+        className={`bg-black/30 fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 ${
           createShowModal ? "block" : "hidden"
         }`}
       >
+        {/* Backdrop */}
         <div
-          className="fixed inset-0 opacity-60"
+          className="bg-black/30 absolute inset-0 backdrop-blur-sm"
           onClick={() => setCreateShowModal(false)}
-        ></div>
+        />
 
-        <div className="dark:bg-slate-900 border-slate-200 dark:border-slate-700 relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border bg-white shadow-2xl sm:max-w-lg">
-          {/* Header */}
-          <div className="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-r from-blue-500 via-purple-500 to-teal-500 px-6 py-4">
-            <h2 className="text-2xl font-bold text-white">Create Schema</h2>
+        {/* Modal */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          transition={{ duration: 0.2 }}
+          className="
+          border-slate-200 dark:border-slate-700 dark:bg-slate-900 relative z-10 flex
+          h-[95vh] max-h-[95vh] w-full flex-col overflow-hidden
+          rounded-2xl border
+          bg-white
+          shadow-2xl sm:h-[92vh]
+          sm:max-h-[92vh] sm:max-w-2xl
+        "
+        >
+          {/* ================= HEADER ================= */}
+          <div
+            className="
+            flex shrink-0 items-center justify-between
+            bg-gradient-to-r from-blue-500 via-purple-500 to-teal-500
+            px-4 py-3 sm:px-6 sm:py-4
+          "
+          >
+            <div>
+              <h2 className="text-lg font-bold text-white sm:text-2xl">
+                Create Schema
+              </h2>
+              <p className="mt-0.5 text-xs text-white/80 sm:text-sm">
+                Enter schema details
+              </p>
+            </div>
+
             <motion.button
+              type="button"
               onClick={() => setCreateShowModal(false)}
-              className="rounded-full bg-white/20 p-2 transition-colors hover:bg-white/30"
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
+              className="
+              flex h-9 w-9 shrink-0 items-center justify-center
+              rounded-full bg-white/20
+              transition-colors hover:bg-white/30
+            "
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
             >
-              <X size={24} className="text-white" />
+              <X size={21} className="text-white" />
             </motion.button>
           </div>
 
-          <div className="p-3 sm:p-5">
-            <form onSubmit={handleSubmit} className="sm:space-y-3">
-              {/* Schema Name */}
+          {/* ================= SCROLLABLE FORM ================= */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <form
+              id="create-schema-form"
+              onSubmit={handleSubmit}
+              className="space-y-4 p-4 sm:space-y-5 sm:p-6"
+            >
+              {/* Helper class pattern:
+                Every row uses grid instead of flex.
+                This prevents width/spacing problems.
+            */}
 
-              <div className="flex flex-col justify-between space-x-3 sm:flex-row">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+              {/* Schema Name + Page Time */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <motion.div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="name"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Schema Name:
+                    Schema Name
                   </label>
+
                   <input
                     type="text"
                     id="name"
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter schema name"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm
+                    outline-none transition-all focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
                 </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+
+                <motion.div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="perPage"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
                     Page Time (in Sec)
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="perPage"
                     name="perPage"
                     value={formData.perPage}
                     placeholder="Per Page Time"
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm
+                    outline-none transition-all focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
                 </motion.div>
               </div>
-              {/* Total Questions */}
-              <div className="flex flex-col justify-between space-x-3 sm:flex-row">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+
+              {/* Total Questions + Compulsory Questions */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="totalQuestions"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Total Questions:
+                    Total Questions
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="totalQuestions"
                     name="totalQuestions"
                     value={formData.totalQuestions}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter total questions"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="compulsoryQuestions"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Compulsory Questions:
+                    Compulsory Questions
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="compulsoryQuestions"
                     name="compulsoryQuestions"
                     value={formData.compulsoryQuestions}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter compulsory questions"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
               </div>
-              <div className="flex flex-col justify-between space-x-3 sm:flex-row">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+
+              {/* Min Time + Max Time */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="minTime"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Min Time (in minutes):
+                    Min Time (in minutes)
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="minTime"
                     name="minTime"
-                    placeholder="- -"
                     value={formData.minTime}
+                    placeholder="Enter minimum time"
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="maxTime"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Max Time (in minutes):
+                    Max Time (in minutes)
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="maxTime"
                     name="maxTime"
                     value={formData.maxTime}
-                    placeholder="- -"
+                    placeholder="Enter maximum time"
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
               </div>
-              {/* Number of pages in Booklets and Hidden Pages */}
-              <div className="flex flex-col justify-between sm:flex-row">
-                {/* No. of pages input */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+
+              {/* Pages + Hidden Pages */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="numberOfPage"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    No. of pages in Booklets:
+                    No. of Pages in Booklets
                   </label>
+
                   <input
                     type="number"
+                    min="1"
                     id="numberOfPage"
                     name="numberOfPage"
                     value={formData.numberOfPage}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter number of pages"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
 
-                {/* Hidden Pages Dropdown */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="hiddenPage"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Hidden Pages:
+                    Hidden Pages
                   </label>
+
                   <select
                     id="hiddenPage"
                     value={selectedHiddenPage}
+                    disabled={!formData.numberOfPage}
                     onChange={(e) => {
                       const value = Number(e.target.value) - 1;
 
@@ -426,151 +499,207 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
                         }));
                       }
 
-                      setSelectedHiddenPage(""); // ✅ reset dropdown
+                      setSelectedHiddenPage("");
                     }}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    className="
+                    border-slate-200 disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-800
+                    w-full rounded-xl border-2 bg-white px-3
+                    py-2.5 text-sm outline-none
+                    focus:border-blue-400 focus:ring-2
+                    focus:ring-blue-100 disabled:cursor-not-allowed
+                  "
                   >
-                    <option
-                      value=""
-                      className="rounded-xl px-2 text-sm text-gray-400"
-                    >
-                      Select Hidden Pages
-                    </option>
+                    <option value="">Select Hidden Pages</option>
+
                     {Array.from(
-                      { length: formData?.numberOfPage },
+                      { length: Number(formData?.numberOfPage) || 0 },
                       (_, index) => (
                         <option key={index + 1} value={index + 1}>
-                          {index + 1}
+                          Page {index + 1}
                         </option>
                       )
                     )}
                   </select>
-                </motion.div>
+                </div>
               </div>
-              {/* Page Index Contains */}
+
+              {/* Selected Hidden Pages */}
               {formData?.hiddenPage?.length > 0 && (
-                <div className="flex flex-col justify-between sm:flex-row">
-                  <div className="flex w-full flex-wrap gap-2 rounded-md border border-gray-300 px-4 py-1 sm:py-3">
-                    {formData?.hiddenPage?.map((item, index) => (
-                      <div
-                        key={index}
-                        className="flex cursor-pointer items-center space-x-1 rounded-lg bg-green-800 px-4 py-2 text-sm text-white "
-                        onClick={() => removeHiddenPageIndex(index)}
-                      >
-                        <span className="">{parseInt(item) + 1}</span>
-                      </div>
-                    ))}
+                <div>
+                  <label className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium">
+                    Selected Hidden Pages
+                  </label>
+
+                  <div className="border-slate-200 dark:border-slate-700 max-h-24 overflow-y-auto rounded-xl border p-2">
+                    <div className="flex flex-wrap gap-2">
+                      {formData.hiddenPage.map((item, index) => (
+                        <button
+                          type="button"
+                          key={index}
+                          onClick={() => removeHiddenPageIndex(index)}
+                          className="
+                          flex items-center gap-1 rounded-lg
+                          bg-green-700 px-3 py-1.5 text-sm
+                          font-medium text-white
+                          transition hover:bg-red-500
+                        "
+                          title="Click to remove"
+                        >
+                          <span>Page {parseInt(item) + 1}</span>
+                          <X size={14} />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
-              {/* Min Marks */}
 
-              {/* <div className="flex flex-col justify-between sm:flex-row">
-                
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+              {/* Supplement */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="numberOfSupplement"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    No. of Supplement:
+                    No. of Supplement
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="numberOfSupplement"
                     name="numberOfSupplement"
                     value={formData.numberOfSupplement}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter number"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="PageofSupplement"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Pages in Supplement:
+                    Pages in Supplement
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="PageofSupplement"
                     name="PageofSupplement"
                     value={formData.PageofSupplement}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter pages"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
-              </div> */}
-              <div className="flex flex-col justify-between space-x-3 sm:flex-row">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                </div>
+              </div>
+
+              {/* Min Marks + Max Marks */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="minMarks"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Min Marks:
+                    Min Marks
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="minMarks"
                     name="minMarks"
                     value={formData.minMarks}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter minimum marks"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
                     htmlFor="maxMarks"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Max Marks:
+                    Max Marks
                   </label>
+
                   <input
                     type="number"
+                    min="0"
                     id="maxMarks"
                     name="maxMarks"
-                    placeholder="- -"
                     value={formData.maxMarks}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    placeholder="Enter maximum marks"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   />
-                </motion.div>
+                </div>
               </div>
-              <div className="flex flex-col justify-between space-x-3 sm:flex-row">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+
+              {/* Grace Marks + Template */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
-                    htmlFor="template"
+                    htmlFor="graceMarks"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Select Template:
+                    Grace Marks
+                  </label>
+
+                  <input
+                    type="number"
+                    min="0"
+                    id="graceMarks"
+                    name="graceMarks"
+                    value={formData.graceMarks}
+                    placeholder="Enter grace marks"
+                    onChange={handleChange}
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="template"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
+                  >
+                    Select Template
                   </label>
 
                   <select
                     id="template"
                     value={selectedTemplate}
                     onChange={(e) => {
-                      const value = Number(e.target.value); // 🔥 convert to number
+                      const value = Number(e.target.value);
 
                       setSelectedTemplate(value);
 
@@ -579,9 +708,14 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
                         templateId: value,
                       }));
                     }}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none backdrop-blur-sm transition-all duration-300 focus:border-blue-400 focus:bg-white focus:shadow-lg"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   >
-                    <option value="">-- Select Template --</option>
+                    <option value="">Select Template</option>
 
                     {templates.map((temp) => (
                       <option key={temp.id} value={temp.id}>
@@ -589,18 +723,17 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
                       </option>
                     ))}
                   </select>
-                </motion.div>
+                </div>
+              </div>
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                >
+              {/* Schema Type + Question Number Type */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
                   <label
-                    className="text-slate-700 mb-2 block text-sm font-medium"
-                    htmlFor="template"
+                    htmlFor="schemaType"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
                   >
-                    Schema Type:
+                    Schema Type
                   </label>
 
                   <select
@@ -608,53 +741,82 @@ const SchemaCreateModal = ({ setCreateShowModal, createShowModal }) => {
                     name="schemaType"
                     value={formData.schemaType}
                     onChange={handleChange}
-                    className="border-slate-200 w-full rounded-xl border-2 bg-white/60 px-4 py-2 outline-none focus:border-blue-400"
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
                   >
-                    <option value="">-- Schema Type --</option>
+                    <option value="">Select Schema Type</option>
                     <option value="question_wise">Question Wise</option>
                     <option value="booklet_wise">Booklet Wise</option>
                   </select>
-                </motion.div>
-              </div>
+                </div>
 
-              {/* <div className="mb-2 sm:mb-0">
-                <label
-                  className="mb-1 block text-sm font-medium text-gray-700 dark:text-white sm:mb-2 sm:text-lg"
-                  htmlFor="evaluationTime"
-                >
-                  Evaluation Time (in minutes):
-                </label>
-                <input
-                  type="number"
-                  id="evaluationTime"
-                  name="evaluationTime"
-                  value={formData.evaluationTime}
-                  onChange={handleChange}
-                  className="w-72 rounded-md border border-gray-300 px-2 py-0.5 shadow-sm focus:border-none focus:border-indigo-500 focus:outline-none focus:ring focus:ring-indigo-500 dark:border-gray-700 dark:bg-navy-900 dark:text-white sm:w-full sm:px-4 sm:py-2 text-sm sm:text-md"
-                />
-              </div> */}
-              {/* Submit Button */}
-              <motion.button
-                type="submit"
-                disabled={loading}
-                className="w-full transform rounded-full bg-gradient-to-r from-blue-500 via-purple-500 to-teal-500 py-4 font-semibold text-white shadow-lg transition-all duration-300 hover:scale-[1.02] hover:shadow-xl active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.9 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                {loading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="animate-spin" size={20} />
-                    Creating Schema...
-                  </span>
-                ) : (
-                  "Create Schema"
-                )}
-              </motion.button>
+                <div>
+                  <label
+                    htmlFor="questionNumberType"
+                    className="text-slate-700 dark:text-slate-200 mb-1.5 block text-sm font-medium"
+                  >
+                    Question Number Type
+                  </label>
+
+                  <select
+                    id="questionNumberType"
+                    name="questionNumberType"
+                    value={formData.questionNumberType}
+                    onChange={handleChange}
+                    className="
+                    border-slate-200 dark:border-slate-700 dark:bg-slate-800 w-full
+                    rounded-xl border-2 bg-white px-3 py-2.5
+                    text-sm outline-none focus:border-blue-400
+                    focus:ring-2 focus:ring-blue-100
+                  "
+                  >
+                    <option value="">Select Question Number Type</option>
+                    <option value="numeric">Numeric</option>
+                    <option value="alphabetical">Alphabetical</option>
+                  </select>
+                </div>
+              </div>
             </form>
           </div>
-        </div>
+
+          {/* ================= FIXED FOOTER ================= */}
+          <div
+            className="
+            border-slate-200 dark:border-slate-700 dark:bg-slate-900 shrink-0
+            border-t bg-white px-4 py-3
+            sm:px-6 sm:py-4
+          "
+          >
+            <motion.button
+              form="create-schema-form"
+              type="submit"
+              disabled={loading}
+              className="
+              w-full rounded-xl
+              bg-gradient-to-r from-blue-500 via-purple-500 to-teal-500
+              py-3 text-sm font-semibold text-white
+              shadow-lg transition-all duration-300
+              hover:shadow-xl
+              disabled:cursor-not-allowed disabled:opacity-70
+              sm:py-3.5 sm:text-base
+            "
+              whileTap={{ scale: 0.98 }}
+            >
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="animate-spin" size={20} />
+                  Creating Schema...
+                </span>
+              ) : (
+                "Create Schema"
+              )}
+            </motion.button>
+          </div>
+        </motion.div>
       </div>
     </AnimatePresence>
   );

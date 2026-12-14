@@ -202,6 +202,7 @@ const Index = () => {
       evaluators: user?.evaluators || [],
       maxBooklets: user?.maxBooklets || 0,
       deputyHead: user.deputyHead,
+      limitType: user?.limitType || "total",
       subjectName: matchedUser?.subjectCode || [],
       evaluatorsName: matchedUser?.evaluators || [], // Use the subjectCode from userData
     };

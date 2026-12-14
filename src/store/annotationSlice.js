@@ -38,6 +38,12 @@ const annotationSlice = createSlice({
       );
     },
 
+    clearAnnotationData: (state) => {
+      state.annotationStore = [];
+      state.commentStore = [];
+      state.marksStore = [];
+    },
+
     // ---------- Comments ----------
     addComment: (state, action) => {
       state.commentStore.push({ ...action.payload, synced: false });
@@ -108,34 +114,53 @@ const annotationSlice = createSlice({
     //   }));
     // },
 
+    // setAnnotationsAndCommentsAndMarks: (state, action) => {
+    //   const incomingAnnotations = action.payload.annotationStore || [];
+    //   const incomingComments = action.payload.commentStore || [];
+    //   const incomingMarks = action.payload.marksStore || [];
+
+    //   // ✅ MERGE ANNOTATIONS
+    //   incomingAnnotations.forEach((newA) => {
+    //     const exists = state.annotationStore.find((a) => a.id === newA.id);
+    //     if (!exists) {
+    //       state.annotationStore.push({ ...newA, synced: true });
+    //     }
+    //   });
+
+    //   // ✅ MERGE COMMENTS
+    //   incomingComments.forEach((newC) => {
+    //     const exists = state.commentStore.find((c) => c.id === newC.id);
+    //     if (!exists) {
+    //       state.commentStore.push({ ...newC, synced: true });
+    //     }
+    //   });
+
+    //   // ✅ MERGE MARKS
+    //   incomingMarks.forEach((newM) => {
+    //     const exists = state.marksStore.find((m) => m.id === newM.id);
+    //     if (!exists) {
+    //       state.marksStore.push({ ...newM, synced: true });
+    //     }
+    //   });
+    // },
+
     setAnnotationsAndCommentsAndMarks: (state, action) => {
-      const incomingAnnotations = action.payload.annotationStore || [];
-      const incomingComments = action.payload.commentStore || [];
-      const incomingMarks = action.payload.marksStore || [];
+      state.annotationStore = (action.payload.annotationStore || []).map(
+        (a) => ({
+          ...a,
+          synced: true,
+        })
+      );
 
-      // ✅ MERGE ANNOTATIONS
-      incomingAnnotations.forEach((newA) => {
-        const exists = state.annotationStore.find((a) => a.id === newA.id);
-        if (!exists) {
-          state.annotationStore.push({ ...newA, synced: true });
-        }
-      });
+      state.commentStore = (action.payload.commentStore || []).map((c) => ({
+        ...c,
+        synced: true,
+      }));
 
-      // ✅ MERGE COMMENTS
-      incomingComments.forEach((newC) => {
-        const exists = state.commentStore.find((c) => c.id === newC.id);
-        if (!exists) {
-          state.commentStore.push({ ...newC, synced: true });
-        }
-      });
-
-      // ✅ MERGE MARKS
-      incomingMarks.forEach((newM) => {
-        const exists = state.marksStore.find((m) => m.id === newM.id);
-        if (!exists) {
-          state.marksStore.push({ ...newM, synced: true });
-        }
-      });
+      state.marksStore = (action.payload.marksStore || []).map((m) => ({
+        ...m,
+        synced: true,
+      }));
     },
   },
 });
@@ -154,6 +179,7 @@ export const {
   deleteMark,
   markMarksSynced,
   setAnnotationsAndCommentsAndMarks,
+  clearAnnotationData,
 } = annotationSlice.actions;
 
 export default annotationSlice.reducer;

@@ -17,7 +17,7 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
   const [assignRole, setAssignRole] = useState("evaluator");
   const [bookletAssignData, setBookletAssignData] = useState({
     userId: "",
-    bookletsToAssign: "",
+    percentage: "",
     remaining: 0,
   });
 
@@ -138,21 +138,24 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
   };
 
   const handleBookletAssign = async () => {
-    if (!bookletAssignData.userId || !bookletAssignData.bookletsToAssign) {
-      toast.warn("Please select user and booklet count");
+    if (!bookletAssignData.userId || bookletAssignData.percentage === "") {
+      toast.warn("Please select user and enter percentage");
       return;
     }
 
     const payload = {
       userId: bookletAssignData.userId,
       subjectCode: currentBookletDetails?.folderName,
-      bookletsToAssign: Number(bookletAssignData.bookletsToAssign),
+      percentage: Number(bookletAssignData.percentage),
     };
 
+    console.log("Payload =>", payload);
+
     setLoading(true);
+
     try {
       const res = await axios.post(
-        `${process.env.REACT_APP_API_URL}/api/booklet-tasks/assign`,
+        `${process.env.REACT_APP_API_URL}/api/booklet-tasks/assign/qa`,
         payload,
         {
           headers: {
@@ -164,6 +167,7 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
       toast.success(res.data.message || "Booklets Assigned Successfully");
       setQATestingModel(false);
     } catch (error) {
+      console.error(error);
       toast.error(
         error?.response?.data?.message || "Failed to assign booklets"
       );
@@ -273,7 +277,7 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
           {/* Header */}
           <div className="flex items-center justify-between px-6 py-5">
             <div className="flex w-full flex-wrap items-center justify-between gap-4">
-              <h2 className="text-3xl font-bold">Assign Modal</h2>
+              <h2 className="text-3xl font-bold">QA Assign Modal</h2>
 
               {/* <select
                 className="h-10 w-44 rounded border px-3 text-sm dark:bg-navy-800"
@@ -500,7 +504,7 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
                       setBookletAssignData({
                         userId: user.userId,
                         remaining: user.remaining,
-                        bookletsToAssign: "",
+                        percentage: "",
                       });
                     }}
                   >
@@ -512,34 +516,41 @@ const TestingQA = ({ setQATestingModel, currentBookletDetails }) => {
                     ))}
                   </select>
 
-                  {/* BOOKLET COUNT */}
                   {bookletAssignData.userId && (
-                    <select
-                      className="h-11 w-36 rounded border px-4 text-sm dark:bg-navy-800"
-                      value={bookletAssignData.bookletsToAssign}
-                      onChange={(e) =>
-                        setBookletAssignData((prev) => ({
-                          ...prev,
-                          bookletsToAssign:
-                            e.target.value === "" ? "" : Number(e.target.value),
-                        }))
-                      }
-                    >
-                      <option value="">Booklets</option>
-                      {Array.from(
-                        {
-                          length: Math.min(
-                            bookletAssignData.remaining ?? 0,
-                            currentBookletDetails?.unAllocated ?? 0
-                          ),
-                        },
-                        (_, i) => i + 1
-                      ).map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        placeholder="Percentage"
+                        className="h-11 w-36 rounded border px-4 text-sm dark:bg-navy-800"
+                        value={bookletAssignData.percentage}
+                        onChange={(e) => {
+                          let value = e.target.value;
+
+                          if (value === "") {
+                            setBookletAssignData((prev) => ({
+                              ...prev,
+                              percentage: "",
+                            }));
+                            return;
+                          }
+
+                          value = Number(value);
+
+                          if (value > 100) value = 100;
+                          if (value < 0) value = 0;
+
+                          setBookletAssignData((prev) => ({
+                            ...prev,
+                            percentage: value,
+                          }));
+                        }}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 -translate-y-1/2 text-gray-500">
+                        %
+                      </span>
+                    </div>
                   )}
                 </div>
               </div>

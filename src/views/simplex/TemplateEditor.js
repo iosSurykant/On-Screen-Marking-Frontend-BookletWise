@@ -1709,7 +1709,7 @@ const TemplateEditor = () => {
                         }}
                       />
                       <label className="form-check-label">
-                        {box.fieldName || "Unnamed"}
+                        {box.subName || "Unnamed"}
                       </label>
                     </div>
                   ))}

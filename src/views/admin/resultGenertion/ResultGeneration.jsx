@@ -4,6 +4,8 @@ import { FaCloudUploadAlt, FaArrowAltCircleDown } from "react-icons/fa";
 import Papa from "papaparse";
 import { toast } from "react-toastify";
 import { getAllUsers } from "services/common";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import axios from "axios";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 import { saveAs } from "file-saver";
@@ -28,6 +30,7 @@ const ResultGeneration = () => {
   const [csvJsonData, setCsvJsonData] = useState([]);
   const [courseCode, setCourseCode] = useState([]);
   const [previousResults, setPreviousResults] = useState([]);
+  const [anchorEl, setAnchorEl] = useState(null);
   const [newResult, setNewResult] = useState([]);
   const csvLinkRef = useRef(null);
   const token = localStorage.getItem("token");
@@ -35,6 +38,49 @@ const ResultGeneration = () => {
   const [expanded, setExpanded] = useState(false);
   const hasManyResults = previousResults?.length > 2;
   const [height, setHeight] = useState(48);
+
+  const openUploadMenu = (event) => {
+    if (disabled) {
+      toast.warning("Please select a Course Code");
+      return;
+    }
+
+    setAnchorEl(event.currentTarget);
+  };
+
+  const closeUploadMenu = () => {
+    setAnchorEl(null);
+  };
+  const fetchCsvFromServer = async () => {
+    try {
+      closeUploadMenu();
+
+      const response = await axios.get(
+        `${process.env.REACT_APP_API_URL}/api/resultgeneration/download-csv/${selectedCourseCode}`,
+        {
+          responseType: "blob",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      // Convert blob into File object
+      const csvFile = new File([response.data], `${selectedCourseCode}.csv`, {
+        type: "text/csv",
+      });
+
+      setFile(csvFile);
+
+      await uploadSelectedFile(csvFile);
+
+      // Reuse existing upload flow
+      uploadSelectedFile(csvFile);
+    } catch (err) {
+      console.error(err);
+      toast.error("Unable to fetch CSV");
+    }
+  };
 
   useEffect(() => {
     // Check if the `dark` mode is applied to the `html` element
@@ -220,13 +266,20 @@ const ResultGeneration = () => {
   };
 
   const uploadHandle = async (e) => {
+    const selectedFile = e.target.files[0];
+    await uploadSelectedFile(selectedFile);
+
+    // Allow selecting the same file again
+    e.target.value = "";
+  };
+
+  const uploadSelectedFile = async (selectedFile) => {
     if (!selectedCourseCode || selectedCourseCode === "null") {
       toast.warning("Please select a Course Code");
       return;
     }
 
     try {
-      const selectedFile = e.target.files[0];
       setFile(selectedFile);
 
       if (!selectedFile) return;
@@ -257,6 +310,7 @@ const ResultGeneration = () => {
 
       setCsvJsonData(jsonData);
     } catch (error) {
+      console.error(error);
       toast.error("Error processing the file");
     }
   };
@@ -348,28 +402,20 @@ const ResultGeneration = () => {
         }))
       : [];
 
-  const newResultrows = newResult?.map((data, index) => {
-    return {
-      id: index,
-      SN: data?.SN,
-      BARCODE: data?.BARCODE,
-      COURSE_CODE: data?.COURSE_CODE,
-      ROLL_NO: data?.ROLL_NO,
-      MARKS: data?.MARKS,
-      EVALUATEDBY: data?.EVALUATEDBY,
-      AI_EVALUATION: "N/A",
-    };
-  });
+  const newResultrows = newResult?.map((item, index) => ({
+    id: index,
+    ...item,
+  }));
 
-  const newResultcolumns = [
-    { field: "SN", headerName: "SN", flex: 1 },
-    { field: "BARCODE", headerName: "BARCODE", flex: 1 },
-    { field: "COURSE_CODE", headerName: "COURSE_CODE", flex: 1 },
-    { field: "ROLL_NO", headerName: "ROLL_NO", flex: 1 },
-    { field: "MARKS", headerName: "MARKS", flex: 1 },
-    { field: "EVALUATEDBY", headerName: "EVALUATEDBY", flex: 1 },
-    // { field: "AI_EVALUATION", headerName: " AI_EVALUATION", flex: 1 },
-  ];
+  const newResultcolumns =
+    newResult?.length > 0
+      ? Object.keys(newResult[0]).map((key) => ({
+          field: key,
+          headerName: key.replace(/_/g, " "),
+          flex: 1,
+          minWidth: 150,
+        }))
+      : [];
 
   const customStyles = {
     control: (provided) => ({
@@ -449,29 +495,44 @@ const ResultGeneration = () => {
                   </div>
 
                   <div className="mt-4 inline-flex items-center rounded-lg bg-indigo-500 px-2 py-1.5 text-white hover:bg-indigo-600">
-                    <label
-                      className="sm:text-md group inline-flex cursor-pointer items-center text-sm font-medium text-white transition-all lg:text-lg"
-                      htmlFor="uploadCSV"
-                      onClick={(e) => {
-                        if (disabled) {
-                          e.preventDefault(); // Prevent the label from triggering the file input
-                          toast.warning("Please select a Course Code");
-                        }
-                      }}
+                    <div
+                      className="sm:text-md inline-flex cursor-pointer items-center text-sm font-medium text-white lg:text-lg"
+                      onClick={openUploadMenu}
                     >
                       Upload CSV
-                      <input
-                        id="uploadCSV"
-                        type="file"
-                        className="hidden"
-                        accept=".csv"
-                        onChange={uploadHandle}
-                      />
                       <FaCloudUploadAlt className="m-1 text-lg" />
-                    </label>
-                    <span className="sm:text-md sm:text-md sm:w-18 w-10 max-w-xs overflow-hidden text-ellipsis whitespace-nowrap text-sm text-gray-300 lg:text-lg">
+                    </div>
+
+                    <span className="sm:text-md sm:w-18 ml-2 w-10 max-w-xs overflow-hidden text-ellipsis whitespace-nowrap text-sm text-gray-300 lg:text-lg">
                       {file?.name}
                     </span>
+
+                    <input
+                      id="uploadCSV"
+                      type="file"
+                      hidden
+                      accept=".csv"
+                      onChange={uploadHandle}
+                    />
+
+                    <Menu
+                      anchorEl={anchorEl}
+                      open={Boolean(anchorEl)}
+                      onClose={closeUploadMenu}
+                    >
+                      <MenuItem
+                        onClick={() => {
+                          closeUploadMenu();
+                          document.getElementById("uploadCSV").click();
+                        }}
+                      >
+                        From Computer
+                      </MenuItem>
+
+                      <MenuItem onClick={fetchCsvFromServer}>
+                        From Server
+                      </MenuItem>
+                    </Menu>
                   </div>
                 </div>
               </article>

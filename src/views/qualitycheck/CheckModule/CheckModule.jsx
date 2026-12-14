@@ -26,8 +26,8 @@ import {
   resolveAndUpdateAnswerPdfById,
   resolveAndGetAnswerImagesById,
   submitImageById,
-} from "components/Helper/Evaluator/EvalRoute";
-import { resolveAndGetTaskById } from "components/Helper/Evaluator/EvalRoute";
+} from "components/Helper/QA/QARoute";
+import { resolveAndGetTaskById } from "components/Helper/QA/QARoute";
 import { setCurrentBookletIndex } from "store/evaluatorSlice";
 import EvalQuestionModal from "components/modal/EvalQuestionModal";
 import LineLoader from "UI/LineLoader/LineLoader";
@@ -463,7 +463,9 @@ const CheckModule = () => {
             key={index}
             onClick={() => {
               if (!isDisabled) {
-                toast.warning("spend atleast 15 seconds");
+                toast.warning(
+                  `spend atleast ${schemaDetails?.perPage} seconds`
+                );
                 return;
               }
 
@@ -758,7 +760,7 @@ const CheckModule = () => {
             {/* HEADER */}
             <div className="sticky top-0 z-10 border-b bg-white px-2 py-2 text-center shadow-sm">
               <h2 className="p-2 text-[20px] font-semibold text-gray-700 md:text-[17px]">
-                Answer Sheet Count
+                Page Count
                 <span className="ml-1 font-bold">{Imgicons?.length || 0}</span>
               </h2>
             </div>
@@ -774,11 +776,11 @@ const CheckModule = () => {
             <div className="space-y-1 bg-[#F3F4F6] px-3 py-2 text-xs text-gray-600">
               <div className="mb-2 flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-red-500" />
-                Not View
+                Not Viewed
               </div>
               <div className="mb-2 flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-yellow-500" />
-                View
+                Viewed
               </div>
               <div className="flex items-center gap-3 text-[16px] font-semibold text-gray-900">
                 <span className="h-5 w-5 rounded-full bg-green-600" />
@@ -793,7 +795,7 @@ const CheckModule = () => {
                 className="text-md w-full rounded-lg bg-[#3E5C8A] py-2 font-medium text-white transition hover:bg-[#2f4a73]"
                 onClick={() => setShowQuestionModal(true)}
               >
-                Show Questions
+                Show Modal Q/A
               </button>
             </div>
           </div>
@@ -830,6 +832,9 @@ const CheckModule = () => {
           {/* RIGHT PANEL (UNCHANGED) */}
           <div className="scrollbar-hide h-full overflow-y-auto sm:w-[25%] md:w-[17%] lg:block lg:w-[17%]">
             <CheckBooklet
+              pageQualityData={pageQualityData}
+              setPageQualityData={setPageQualityData}
+              totalPages={answerImageDetails.length}
               answerPdfDetails={answerSheetCount}
               taskdetails={taskdetails}
               remainingSecondsRef={remainingSecondsRef.current}
@@ -839,15 +844,12 @@ const CheckModule = () => {
               setsubmitModel={setsubmitModel}
               submitModel={submitModel}
               allPagesVisited={allPagesVisited}
-              pageQualityData={pageQualityData}
-              setPageQualityData={setPageQualityData}
               socket={socket}
               id={id}
               setconfirmationData={setconfirmationData}
               confirmationData={confirmationData}
               answerPdfDetailsId={answerPdfDetails}
               schemaDetails={schemaDetails}
-              totalPages={answerImageDetails.length}
             />
           </div>
         </div>
